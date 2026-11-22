@@ -58,6 +58,7 @@ class Settings(BaseSettings):
 
     provider_mode: str = Field(default="mock", alias="PROVIDER_MODE")
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
+    gemini_model: str = Field(default="gemini-3.1-flash-lite", alias="GEMINI_MODEL")
 
 
 settings = Settings()

@@ -16,6 +16,7 @@ export interface Activity {
   bookingRequired: boolean;
   bookingUrl?: string;
   orderIndex: number;
+  isUserApproved?: boolean;
   provenance: ProvenanceMetadata;
 }
 

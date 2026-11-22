@@ -388,3 +388,62 @@ async def test_cascade_delete_trip_removes_itinerary(
 
     # Confirm trip, day, and activity are gone
     assert (await client.get(f"/api/v1/trips/{trip_id}", headers=auth_headers)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_activity_user_approved_lock_behavior(
+    client: AsyncClient, auth_headers: dict, sample_trip_id: str
+):
+    trip_id = sample_trip_id
+
+    # Create a day & manual activity -> should default to is_user_approved == True
+    day_resp = await client.post(
+        f"/api/v1/trips/{trip_id}/days",
+        json={"day_number": 1, "date": "2026-08-01", "theme_title": "Locking Test"},
+        headers=auth_headers,
+    )
+    day_id = day_resp.json()["data"]["id"]
+
+    manual_act_resp = await client.post(
+        f"/api/v1/trips/{trip_id}/days/{day_id}/activities",
+        json={
+            "name": "Manually Pinned Cafe",
+            "category": "dining",
+            "location_name": "El Born, Barcelona",
+            "latitude": 41.3851,
+            "longitude": 2.1834,
+        },
+        headers=auth_headers,
+    )
+    assert manual_act_resp.status_code == 201
+    act_id = manual_act_resp.json()["data"]["id"]
+    assert manual_act_resp.json()["data"]["is_user_approved"] is True
+
+    # Explicitly unlock it
+    unlock_resp = await client.patch(
+        f"/api/v1/trips/{trip_id}/days/{day_id}/activities/{act_id}",
+        json={"is_user_approved": False},
+        headers=auth_headers,
+    )
+    assert unlock_resp.status_code == 200
+    assert unlock_resp.json()["data"]["is_user_approved"] is False
+
+    # Editing activity details auto-locks it again
+    edit_resp = await client.patch(
+        f"/api/v1/trips/{trip_id}/days/{day_id}/activities/{act_id}",
+        json={"name": "Edited Must-Visit Cafe"},
+        headers=auth_headers,
+    )
+    assert edit_resp.status_code == 200
+    assert edit_resp.json()["data"]["is_user_approved"] is True
+
+    # AI generated activities start unlocked (is_user_approved == False)
+    plan_resp = await client.post(
+        f"/api/v1/agents/trips/{trip_id}/plan",
+        json={},
+        headers=auth_headers,
+    )
+    assert plan_resp.status_code == 200
+    ai_days = plan_resp.json()["data"]["itinerary_days"]
+    assert len(ai_days) >= 1
+    assert ai_days[0]["activities"][0]["is_user_approved"] is False

@@ -1,4 +1,4 @@
-from app.models.user import User
+from app.models.user import User, UserPreference
 from app.models.trip import Trip, Destination, TripRevision
 from app.models.itinerary import (
     ItineraryDay,
@@ -10,6 +10,7 @@ from app.models.agent import AgentRun, AgentEvent
 
 __all__ = [
     "User",
+    "UserPreference",
     "Trip",
     "Destination",
     "TripRevision",

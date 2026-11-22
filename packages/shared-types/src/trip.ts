@@ -1,4 +1,4 @@
-import { Coordinates, Money, ProvenanceMetadata } from './common';
+import { Coordinates, Money } from './common';
 import { TripStatus } from './enums';
 
 export interface Destination {
@@ -10,6 +10,18 @@ export interface Destination {
   timezone: string;
   description?: string;
   heroImageUrl?: string;
+}
+
+export interface OriginLocation {
+  city: string;
+  country?: string | null;
+  coordinates?: Coordinates | null;
+}
+
+export interface FlexibleDatesConfig {
+  isFlexible?: boolean;
+  season?: string;
+  durationDays?: number;
 }
 
 export interface TripPreference {
@@ -34,8 +46,12 @@ export interface Trip {
   startDate: string; // ISO 8601 YYYY-MM-DD
   endDate: string; // ISO 8601 YYYY-MM-DD
   destination: Destination;
-  origin?: Destination;
+  origin?: OriginLocation | null;
   partySize: number;
+  childrenCount?: number;
+  childrenAges?: number[];
+  flexibleDates?: FlexibleDatesConfig | null;
+  tripPreferences?: Record<string, unknown>;
   totalBudget?: Money;
   currentRevisionId: string;
   createdAt: string;

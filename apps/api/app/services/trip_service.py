@@ -1,12 +1,19 @@
 import uuid
-from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.trip import Trip, Destination, TripRevision
 from app.repositories.trip_repository import TripRepository
-from app.schemas.trip import TripCreateRequest, TripUpdateRequest, TripResponse, DestinationSchema
+from app.schemas.trip import (
+    TripCreateRequest,
+    TripUpdateRequest,
+    TripResponse,
+    DestinationSchema,
+    OriginLocationSchema,
+)
 from app.schemas.common import MoneySchema, CoordinatesSchema
+from app.core.config import settings
 from app.core.exceptions import EntityNotFoundException, ValidationException, ForbiddenException
+from app.providers.places import MockPlacesProvider, NominatimPlacesProvider
 
 
 class TripService:
@@ -14,9 +21,66 @@ class TripService:
         self.session = session
         self.repo = TripRepository(session)
 
+    @staticmethod
+    def _get_places_provider():
+        use_mock = settings.provider_mode == "mock" or settings.roamly_env == "test"
+        return MockPlacesProvider() if use_mock else NominatimPlacesProvider()
+
+    @staticmethod
+    def _normalize_and_validate_children(
+        party_size: int,
+        children_count: int,
+        children_ages: List[int],
+    ) -> Tuple[int, List[int]]:
+        for age in children_ages:
+            if age < 0 or age > 17:
+                raise ValidationException("Each child age must be between 0 and 17.")
+
+        resolved_count = children_count if children_count > 0 else len(children_ages)
+        if resolved_count > party_size:
+            raise ValidationException("children_count cannot exceed total party_size.")
+        if children_ages and resolved_count > 0 and len(children_ages) != resolved_count:
+            if len(children_ages) > resolved_count:
+                raise ValidationException("children_ages count cannot exceed children_count.")
+
+        return resolved_count, list(children_ages)
+
+    async def _resolve_origin_coordinates(
+        self,
+        origin_city: Optional[str],
+        origin_country: Optional[str],
+    ) -> Tuple[Optional[str], Optional[str], Optional[float], Optional[float]]:
+        clean_city = origin_city.strip() if isinstance(origin_city, str) and origin_city.strip() else None
+        clean_country = (
+            origin_country.strip() if isinstance(origin_country, str) and origin_country.strip() else None
+        )
+        if not clean_city:
+            return None, None, None, None
+
+        places_provider = self._get_places_provider()
+        geo_res = await places_provider.geocode_destination(clean_city, clean_country or "")
+        geo = geo_res.data
+        resolved_country = clean_country or (geo.country if geo.country else None)
+        return clean_city, resolved_country, geo.latitude, geo.longitude
+
     async def create_trip(self, req: TripCreateRequest, creator_id: str) -> TripResponse:
         if req.start_date > req.end_date:
             raise ValidationException("Trip start_date must be before or equal to end_date.")
+
+        children_count, children_ages = self._normalize_and_validate_children(
+            party_size=req.party_size,
+            children_count=req.children_count,
+            children_ages=req.children_ages,
+        )
+
+        places_provider = self._get_places_provider()
+        geo_res = await places_provider.geocode_destination(req.destination_city, req.destination_country)
+        geo = geo_res.data
+
+        origin_city, origin_country, origin_lat, origin_lon = await self._resolve_origin_coordinates(
+            req.origin_city,
+            req.origin_country,
+        )
 
         destination_id = str(uuid.uuid4())
         dest = Destination(
@@ -24,9 +88,9 @@ class TripService:
             name=req.destination_city,
             country=req.destination_country,
             region=None,
-            latitude=48.8566,  # Default or resolved via places provider
-            longitude=2.3522,
-            timezone="UTC",
+            latitude=geo.latitude,
+            longitude=geo.longitude,
+            timezone=geo.timezone,
             description=f"Destination {req.destination_city}, {req.destination_country}",
         )
         self.session.add(dest)
@@ -43,7 +107,15 @@ class TripService:
             start_date=req.start_date,
             end_date=req.end_date,
             destination_id=destination_id,
+            origin_city=origin_city,
+            origin_country=origin_country,
+            origin_latitude=origin_lat,
+            origin_longitude=origin_lon,
             party_size=req.party_size,
+            children_count=children_count,
+            children_ages=children_ages,
+            flexible_dates=req.flexible_dates,
+            trip_preferences=dict(req.trip_preferences or {}),
             total_budget_amount=req.total_budget,
             total_budget_currency=req.currency,
             current_revision_id=revision_id,
@@ -58,9 +130,12 @@ class TripService:
             trigger_source="user_edit",
             snapshot_data={
                 "title": req.title,
+                "origin_city": origin_city,
                 "city": req.destination_city,
                 "country": req.destination_country,
                 "party_size": req.party_size,
+                "children_count": children_count,
+                "children_ages": children_ages,
                 "total_budget": req.total_budget,
             },
             created_by=creator_id,
@@ -104,12 +179,48 @@ class TripService:
                 raise ValidationException("Trip end_date cannot be before existing start_date.")
             trip.end_date = req.end_date
 
+        next_party_size = req.party_size if req.party_size is not None else trip.party_size
+        next_children_count = (
+            req.children_count if req.children_count is not None else trip.children_count
+        )
+        next_children_ages = (
+            req.children_ages if req.children_ages is not None else list(trip.children_ages or [])
+        )
+        # If children_count was explicitly zeroed without specifying ages, clear stored ages
+        if req.children_count == 0 and req.children_ages is None:
+            next_children_ages = []
+
+        validated_count, validated_ages = self._normalize_and_validate_children(
+            party_size=next_party_size,
+            children_count=next_children_count,
+            children_ages=next_children_ages,
+        )
+        trip.party_size = next_party_size
+        trip.children_count = validated_count
+        trip.children_ages = validated_ages
+
+        if req.origin_city is not None or req.origin_country is not None:
+            candidate_city = req.origin_city if req.origin_city is not None else trip.origin_city
+            candidate_country = (
+                req.origin_country if req.origin_country is not None else trip.origin_country
+            )
+            origin_city, origin_country, origin_lat, origin_lon = await self._resolve_origin_coordinates(
+                candidate_city,
+                candidate_country,
+            )
+            trip.origin_city = origin_city
+            trip.origin_country = origin_country
+            trip.origin_latitude = origin_lat
+            trip.origin_longitude = origin_lon
+
         if req.title is not None:
             trip.title = req.title
         if req.description is not None:
             trip.description = req.description
-        if req.party_size is not None:
-            trip.party_size = req.party_size
+        if req.flexible_dates is not None:
+            trip.flexible_dates = req.flexible_dates
+        if req.trip_preferences is not None:
+            trip.trip_preferences = dict(req.trip_preferences)
         if req.total_budget is not None:
             trip.total_budget_amount = req.total_budget
 
@@ -124,9 +235,12 @@ class TripService:
             trigger_source="user_edit",
             snapshot_data={
                 "title": trip.title,
+                "origin_city": trip.origin_city,
                 "start_date": str(trip.start_date),
                 "end_date": str(trip.end_date),
                 "party_size": trip.party_size,
+                "children_count": trip.children_count,
+                "children_ages": trip.children_ages,
                 "total_budget": trip.total_budget_amount,
             },
             created_by=user_id,
@@ -151,6 +265,20 @@ class TripService:
                 currency=trip.total_budget_currency,
             )
 
+        origin = None
+        if trip.origin_city:
+            origin_coords = None
+            if trip.origin_latitude is not None and trip.origin_longitude is not None:
+                origin_coords = CoordinatesSchema(
+                    latitude=trip.origin_latitude,
+                    longitude=trip.origin_longitude,
+                )
+            origin = OriginLocationSchema(
+                city=trip.origin_city,
+                country=trip.origin_country,
+                coordinates=origin_coords,
+            )
+
         return TripResponse(
             id=trip.id,
             title=trip.title,
@@ -171,7 +299,12 @@ class TripService:
                 timezone=dest.timezone,
                 description=dest.description,
             ),
+            origin=origin,
             party_size=trip.party_size,
+            children_count=trip.children_count,
+            children_ages=list(trip.children_ages or []),
+            flexible_dates=trip.flexible_dates,
+            trip_preferences=dict(trip.trip_preferences or {}),
             total_budget=budget,
             current_revision_id=trip.current_revision_id,
             created_at=trip.created_at,

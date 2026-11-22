@@ -35,7 +35,15 @@ class Trip(Base, TimestampMixin):
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
 
     destination_id: Mapped[str] = mapped_column(String(36), ForeignKey("destinations.id"), nullable=False)
+    origin_city: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    origin_country: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    origin_latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    origin_longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     party_size: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    children_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    children_ages: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    flexible_dates: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    trip_preferences: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
     total_budget_amount: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     total_budget_currency: Mapped[str] = mapped_column(String(3), default="USD", nullable=False)

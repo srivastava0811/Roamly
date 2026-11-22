@@ -126,7 +126,11 @@ The backend `get_current_user` FastAPI dependency enforces:
 ### 5.5 Weather & Grounding
 - `GET /api/v1/weather/forecast` -> `ApiResponseEnvelope<DailyWeatherForecast[]>` (Real-time forecast from Open-Meteo with clothing recommendations)
 
-### 5.6 Agents
+### 5.6 Places & Geocoding
+- `GET /api/v1/places/geocode` -> `ApiResponseEnvelope<GeocodedLocation>` (Resolves city + country to real-world coordinates via OpenStreetMap Nominatim / fallback)
+- `GET /api/v1/places/search` -> `ApiResponseEnvelope<PlaceItem[]>` (Searches points of interest within a city)
+
+### 5.7 Agents
 - `GET /api/v1/agents` -> `ApiResponseEnvelope<List<AgentMetadata>>` (List registered multi-agent roles)
 - `POST /api/v1/agents/trips/{trip_id}/plan` -> `ApiResponseEnvelope<TripPlanGenerationResponse>` (Executes weather grounding + AI itinerary synthesis + deterministic budget recalculation + DB persistence)
 - `GET /api/v1/agents/runs/{run_id}` -> `ApiResponseEnvelope<AgentRunSchema>` (Get persisted execution status and output metadata for a planning run)

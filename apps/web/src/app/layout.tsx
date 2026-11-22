@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import './globals.css';
 import { SystemStatus } from '@/components/system-status';
+import { AuthNav } from '@/components/auth-nav';
 import { Compass } from 'lucide-react';
 
 export const metadata: Metadata = {
@@ -37,6 +38,7 @@ export default function RootLayout({
             </div>
             <div className="flex items-center gap-3">
               <SystemStatus />
+              <AuthNav />
             </div>
           </div>
         </header>

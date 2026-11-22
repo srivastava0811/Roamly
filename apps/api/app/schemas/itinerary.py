@@ -18,6 +18,7 @@ class ActivityCreateRequest(BaseModel):
     booking_required: bool = False
     booking_url: Optional[str] = Field(None, max_length=1024)
     order_index: int = Field(default=0, ge=0)
+    is_user_approved: bool = True
     provenance_metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
@@ -35,6 +36,7 @@ class ActivityUpdateRequest(BaseModel):
     booking_required: Optional[bool] = None
     booking_url: Optional[str] = Field(None, max_length=1024)
     order_index: Optional[int] = Field(None, ge=0)
+    is_user_approved: Optional[bool] = None
     provenance_metadata: Optional[Dict[str, Any]] = None
 
 
@@ -53,6 +55,7 @@ class ActivityResponse(BaseModel):
     booking_required: bool
     booking_url: Optional[str] = None
     order_index: int
+    is_user_approved: bool = False
     provenance_metadata: Dict[str, Any]
     created_at: datetime
     updated_at: datetime

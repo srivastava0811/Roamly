@@ -9,6 +9,9 @@ import {
   ApiResponseEnvelope,
   Money,
   Coordinates,
+  User,
+  UserPreference,
+  UpdateUserPreferencesRequest,
 } from '@roamly/shared-types';
 import { ApiClientError, NetworkError, UnauthorizedError } from './errors';
 
@@ -25,7 +28,13 @@ export interface CreateTripRequest {
   end_date: string;
   destination_city: string;
   destination_country: string;
+  origin_city?: string;
+  origin_country?: string;
   party_size?: number;
+  children_count?: number;
+  children_ages?: number[];
+  flexible_dates?: Record<string, unknown>;
+  trip_preferences?: Record<string, unknown>;
   currency?: string;
   total_budget?: number;
 }
@@ -35,7 +44,13 @@ export interface UpdateTripRequest {
   description?: string;
   start_date?: string;
   end_date?: string;
+  origin_city?: string;
+  origin_country?: string;
   party_size?: number;
+  children_count?: number;
+  children_ages?: number[];
+  flexible_dates?: Record<string, unknown>;
+  trip_preferences?: Record<string, unknown>;
   total_budget?: number;
 }
 
@@ -66,6 +81,7 @@ export interface CreateActivityRequest {
   booking_required?: boolean;
   booking_url?: string;
   order_index?: number;
+  is_user_approved?: boolean;
   provenance_metadata?: Record<string, unknown>;
 }
 
@@ -83,6 +99,7 @@ export interface UpdateActivityRequest {
   booking_required?: boolean;
   booking_url?: string;
   order_index?: number;
+  is_user_approved?: boolean;
   provenance_metadata?: Record<string, unknown>;
 }
 
@@ -94,6 +111,8 @@ export interface WeatherForecast {
   precipitation_probability: number;
   uv_index: number;
   clothing_recommendations: string[];
+  is_estimate?: boolean;
+  estimate_note?: string | null;
 }
 
 export interface WeatherForecastParams {
@@ -118,9 +137,51 @@ export interface TripPlanGenerationResponse {
   packing_list: string[];
 }
 
+export interface GeocodedLocation {
+  city: string;
+  country: string;
+  display_name: string;
+  latitude: number;
+  longitude: number;
+  timezone: string;
+}
+
+export interface PlaceItem {
+  id: string;
+  name: string;
+  category: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  rating?: number | null;
+}
+
 export interface MutationResult {
   success: boolean;
   id: string;
+}
+
+function toCamelCaseKey(key: string): string {
+  return key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+}
+
+function toCamelCase<T>(input: unknown): T {
+  if (Array.isArray(input)) {
+    return input.map((item) => toCamelCase(item)) as unknown as T;
+  }
+  if (input !== null && typeof input === 'object') {
+    const result: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
+      const camelKey = toCamelCaseKey(key);
+      const normalized = toCamelCase(value);
+      result[camelKey] = normalized;
+      if (camelKey !== key && !(key in result)) {
+        result[key] = normalized;
+      }
+    }
+    return result as T;
+  }
+  return input as T;
 }
 
 export class RoamlyApiClient {
@@ -181,7 +242,8 @@ export class RoamlyApiClient {
       throw new ApiClientError(message, response.status, errorBody);
     }
 
-    return (await response.json()) as T;
+    const raw = (await response.json()) as unknown;
+    return toCamelCase<T>(raw);
   }
 
   // -----------------------------------------------------------
@@ -190,6 +252,33 @@ export class RoamlyApiClient {
 
   public async getHealth(): Promise<HealthResponse> {
     return this.request<HealthResponse>('/health');
+  }
+
+  // -----------------------------------------------------------
+  // Users & Onboarding Preferences
+  // -----------------------------------------------------------
+
+  public async getMe(): Promise<ApiResponseEnvelope<User>> {
+    return this.request<ApiResponseEnvelope<User>>('/api/v1/users/me');
+  }
+
+  public async getMyPreferences(): Promise<ApiResponseEnvelope<UserPreference | null>> {
+    return this.request<ApiResponseEnvelope<UserPreference | null>>('/api/v1/users/me/preferences');
+  }
+
+  public async updateMyPreferences(
+    data: UpdateUserPreferencesRequest
+  ): Promise<ApiResponseEnvelope<User>> {
+    return this.request<ApiResponseEnvelope<User>>('/api/v1/users/me/preferences', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  public async skipOnboarding(): Promise<ApiResponseEnvelope<User>> {
+    return this.request<ApiResponseEnvelope<User>>('/api/v1/users/me/onboarding/skip', {
+      method: 'POST',
+    });
   }
 
   // -----------------------------------------------------------
@@ -357,6 +446,31 @@ export class RoamlyApiClient {
       end_date: params.end_date,
     });
     return this.request<ApiResponseEnvelope<WeatherForecast[]>>(`/api/v1/weather/forecast?${query.toString()}`);
+  }
+
+  // -----------------------------------------------------------
+  // Places & Geocoding
+  // -----------------------------------------------------------
+
+  public async geocodeDestination(
+    city: string,
+    country: string
+  ): Promise<ApiResponseEnvelope<GeocodedLocation>> {
+    const query = new URLSearchParams({ city, country });
+    return this.request<ApiResponseEnvelope<GeocodedLocation>>(`/api/v1/places/geocode?${query.toString()}`);
+  }
+
+  public async searchPlaces(
+    queryText: string,
+    city: string,
+    limit: number = 10
+  ): Promise<ApiResponseEnvelope<PlaceItem[]>> {
+    const query = new URLSearchParams({
+      query: queryText,
+      city,
+      limit: limit.toString(),
+    });
+    return this.request<ApiResponseEnvelope<PlaceItem[]>>(`/api/v1/places/search?${query.toString()}`);
   }
 
   // -----------------------------------------------------------

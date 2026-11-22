@@ -14,6 +14,7 @@ from app.events.publisher import event_publisher
 from app.models.agent import AgentEvent, AgentRun
 from app.models.itinerary import Activity, ItineraryDay
 from app.models.trip import Trip, TripRevision
+from app.providers.places import MockPlacesProvider, NominatimPlacesProvider
 from app.providers.weather.mock import MockWeatherProvider
 from app.providers.weather.open_meteo import OpenMeteoWeatherProvider
 from app.schemas.agent import (
@@ -25,6 +26,7 @@ from app.schemas.itinerary import ItineraryDayResponse
 from app.services.budget_service import BudgetService
 from app.services.itinerary_service import ItineraryService
 from app.services.trip_service import TripService
+from app.services.user_service import UserService
 
 
 class TravelPlanningWorkflow:
@@ -128,6 +130,8 @@ class TravelPlanningWorkflow:
                     "precipitation_probability": day_forecast.precipitation_probability,
                     "uv_index": day_forecast.uv_index,
                     "clothing_recommendations": day_forecast.clothing_recommendations,
+                    "is_estimate": day_forecast.is_estimate,
+                    "estimate_note": day_forecast.estimate_note,
                 }
             )
             for item in day_forecast.clothing_recommendations:
@@ -136,6 +140,51 @@ class TravelPlanningWorkflow:
                     packing_list.append(item)
 
         return weather_dicts, packing_list
+
+    async def _fetch_destination_places(
+        self,
+        city: str,
+        limit: int = 12,
+    ) -> List[Dict[str, Any]]:
+        use_mock = settings.provider_mode == "mock" or settings.roamly_env == "test"
+        if use_mock:
+            res = await MockPlacesProvider().search_places("attractions", city, limit=limit)
+            return [
+                {
+                    "name": p.name,
+                    "category": p.category,
+                    "address": p.address,
+                    "latitude": p.latitude,
+                    "longitude": p.longitude,
+                }
+                for p in res.data
+            ]
+
+        provider = NominatimPlacesProvider()
+        collected: List[Dict[str, Any]] = []
+        seen_names: set[str] = set()
+        for query in ("museum", "park", "restaurant"):
+            if len(collected) >= limit:
+                break
+            try:
+                res = await provider.search_places(query=query, city=city, limit=5)
+                for p in res.data:
+                    if p.name not in seen_names:
+                        seen_names.add(p.name)
+                        collected.append(
+                            {
+                                "name": p.name,
+                                "category": p.category,
+                                "address": p.address,
+                                "latitude": p.latitude,
+                                "longitude": p.longitude,
+                            }
+                        )
+                    if len(collected) >= limit:
+                        break
+            except Exception as exc:
+                logger.warning(f"Place grounding query '{query}' in '{city}' failed: {exc}")
+        return collected
 
     @staticmethod
     def _sanitize_time(value: Any) -> Optional[str]:
@@ -194,7 +243,31 @@ class TravelPlanningWorkflow:
         trip = await self.trip_service.get_trip_model(trip_id, user_id)
 
         run_id = (req.run_id if req and req.run_id else None) or str(uuid.uuid4())
-        preferences = req.preferences if req else {}
+        saved_pref = await UserService(self.session).get_preferences(user_id)
+        merged_preferences: Dict[str, Any] = {}
+        if saved_pref:
+            merged_preferences = {
+                "travel_styles": saved_pref.travel_styles,
+                "interests": saved_pref.interests,
+                "preferred_activities": saved_pref.preferred_activities,
+                "accommodation_preferences": saved_pref.accommodation_preferences,
+                "transportation_preferences": saved_pref.transportation_preferences,
+                "dietary_preferences": saved_pref.dietary_preferences,
+                "pace": saved_pref.travel_pace,
+                "budget_tier": saved_pref.budget_tier,
+                "accessibility_needs": saved_pref.accessibility_needs,
+                "this_or_that_choices": saved_pref.this_or_that_choices,
+            }
+            if saved_pref.notes:
+                merged_preferences["profile_notes"] = saved_pref.notes
+
+        if trip.trip_preferences:
+            merged_preferences.update(trip.trip_preferences)
+
+        if req and req.preferences:
+            merged_preferences.update(req.preferences)
+
+        preferences = merged_preferences
 
         # Ensure subscriber queue exists if a client connects ahead of execution
         event_publisher.get_or_create_queue(run_id)
@@ -202,11 +275,15 @@ class TravelPlanningWorkflow:
         started_at = datetime.now(timezone.utc)
         input_payload = {
             "trip_id": trip.id,
+            "origin_city": trip.origin_city,
             "destination_city": trip.destination.name,
             "destination_country": trip.destination.country,
             "start_date": trip.start_date.isoformat(),
             "end_date": trip.end_date.isoformat(),
             "party_size": trip.party_size,
+            "children_count": trip.children_count,
+            "children_ages": list(trip.children_ages or []),
+            "flexible_dates": trip.flexible_dates,
             "total_budget": trip.total_budget_amount,
             "currency": trip.total_budget_currency,
             "preferences": preferences,
@@ -257,10 +334,17 @@ class TravelPlanningWorkflow:
                 message=f"Synthesizing day-by-day itinerary for {trip.destination.name}...",
             )
 
+            discovered_places = await self._fetch_destination_places(
+                city=trip.destination.name,
+                limit=12,
+            )
+
             state: Dict[str, Any] = {
                 "trip_id": trip.id,
                 "user_id": user_id,
                 "title": trip.title,
+                "origin_city": trip.origin_city,
+                "origin_country": trip.origin_country,
                 "destination_city": trip.destination.name,
                 "destination_country": trip.destination.country,
                 "latitude": trip.destination.latitude,
@@ -268,11 +352,15 @@ class TravelPlanningWorkflow:
                 "start_date": trip.start_date.isoformat(),
                 "end_date": trip.end_date.isoformat(),
                 "party_size": trip.party_size,
+                "children_count": trip.children_count,
+                "children_ages": list(trip.children_ages or []),
+                "flexible_dates": trip.flexible_dates,
                 "total_budget": trip.total_budget_amount if trip.total_budget_amount is not None else 1000.0,
                 "currency": trip.total_budget_currency,
                 "preferences": preferences,
                 "weather_summary": weather_dicts,
                 "packing_list": packing_list,
+                "discovered_places": discovered_places,
             }
 
             planner_agent = ItineraryPlannerAgent()
@@ -389,6 +477,7 @@ class TravelPlanningWorkflow:
                         booking_required=bool(act_payload.get("booking_required", False)),
                         booking_url=booking_url,
                         order_index=max(0, order_index),
+                        is_user_approved=False,
                         provenance_metadata={
                             "source": "ai_synthesized" if exec_result.model_invoked else "deterministic_estimate",
                             "provider_name": exec_result.model_identifier,

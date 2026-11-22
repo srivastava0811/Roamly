@@ -20,24 +20,51 @@ class ItineraryPlannerAgent(BaseAgent):
 
     @staticmethod
     def _build_prompt(state: Dict[str, Any]) -> str:
+        origin_city = state.get("origin_city")
         city = state.get("destination_city", "Unknown")
         country = state.get("destination_country", "Unknown")
         start_date = state.get("start_date")
         end_date = state.get("end_date")
         party_size = state.get("party_size", 1)
+        children_count = state.get("children_count", 0)
+        children_ages = state.get("children_ages", [])
         budget = state.get("total_budget", 1000.0)
         currency = state.get("currency", "USD")
         weather = state.get("weather_summary", [])
         preferences = state.get("preferences", {})
+        discovered_places = state.get("discovered_places", [])
+
+        dietary = preferences.get("dietary_preferences", [])
+        accessibility = preferences.get("accessibility_needs", [])
+        pace = preferences.get("pace", "balanced")
+
+        children_line = (
+            f"- Children: {children_count} (ages: {children_ages})"
+            if children_count > 0
+            else "- Children: None (adults only)"
+        )
+        origin_line = f"- Departure City: {origin_city}\n" if origin_city else ""
 
         return f"""You are an expert travel itinerary planner for Roamly.
 Create a realistic, geographically logical day-by-day travel itinerary for:
-- Destination: {city}, {country}
+{origin_line}- Destination: {city}, {country}
 - Dates: {start_date} to {end_date}
-- Travelers: {party_size} people
+- Travelers: {party_size} people total
+{children_line}
+- Travel Pace: {pace}
+- Dietary Requirements: {dietary}
+- Accessibility Needs: {accessibility}
 - Total Budget: {budget} {currency}
 - Traveler Preferences: {preferences}
+- Discovered Real Landmarks/POIs: {discovered_places}
 - Weather Forecast: {weather}
+
+Instructions:
+- Use real named landmarks, museums, neighborhoods, and dining spots in {city} (including discovered POIs where relevant).
+- Tailor activities and pacing for children ages when children are present, respect dietary restrictions for dining slots, and respect accessibility needs.
+- Ensure each day has a distinct theme and 3 unique, varied activities without repeating venues across days.
+- Keep each activity description concise (1 sentence).
+- Adapt outdoor/indoor suggestions to the weather forecast when live data is present.
 
 Return ONLY valid JSON matching this exact structure:
 {{

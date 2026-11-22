@@ -1,11 +1,15 @@
 import uuid
+from datetime import date, timedelta
 from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from app.core.config import settings
+from app.core.logging import logger
 from app.models.itinerary import ItineraryDay, Activity
-from app.models.trip import Trip
+from app.models.trip import Trip, Destination
+from app.providers.weather.open_meteo import OpenMeteoWeatherProvider
 from app.schemas.itinerary import (
     ItineraryDayCreateRequest,
     ItineraryDayUpdateRequest,
@@ -61,8 +65,67 @@ class ItineraryService:
         await self.session.flush()
         return self._format_day(day, [])
 
+    async def _refresh_stale_weather_if_needed(
+        self, trip: Trip, days: List[ItineraryDay]
+    ) -> None:
+        if settings.provider_mode == "mock" or settings.roamly_env == "test" or not days:
+            return
+
+        today = date.today()
+        max_live_date = today + timedelta(days=15)
+        eligible = [
+            d
+            for d in days
+            if today <= d.date <= max_live_date
+            and (d.weather_summary is None or d.weather_summary.get("is_estimate") is True)
+        ]
+        if not eligible:
+            return
+
+        dest_result = await self.session.execute(
+            select(Destination).where(Destination.id == trip.destination_id)
+        )
+        dest = dest_result.scalars().first()
+        if not dest:
+            return
+
+        min_date = min(d.date for d in eligible)
+        max_date = max(d.date for d in eligible)
+
+        try:
+            res = await OpenMeteoWeatherProvider().get_forecast(
+                latitude=dest.latitude,
+                longitude=dest.longitude,
+                start_date=min_date,
+                end_date=max_date,
+            )
+            by_date = {
+                f.forecast_date: {
+                    "forecast_date": f.forecast_date.isoformat(),
+                    "temp_max_celsius": f.temp_max_celsius,
+                    "temp_min_celsius": f.temp_min_celsius,
+                    "weather_condition": f.weather_condition,
+                    "precipitation_probability": f.precipitation_probability,
+                    "uv_index": f.uv_index,
+                    "clothing_recommendations": f.clothing_recommendations,
+                    "is_estimate": f.is_estimate,
+                    "estimate_note": f.estimate_note,
+                }
+                for f in res.data
+                if not f.is_estimate
+            }
+            updated = False
+            for d in eligible:
+                if d.date in by_date:
+                    d.weather_summary = by_date[d.date]
+                    updated = True
+            if updated:
+                await self.session.flush()
+        except Exception as exc:
+            logger.warning(f"Auto-refresh of stale weather failed for trip {trip.id}: {exc}")
+
     async def list_days(self, trip_id: str, user_id: str) -> List[ItineraryDayResponse]:
-        await self.verify_trip_access(trip_id, user_id)
+        trip = await self.verify_trip_access(trip_id, user_id)
 
         stmt = (
             select(ItineraryDay)
@@ -71,7 +134,8 @@ class ItineraryService:
             .order_by(ItineraryDay.day_number.asc())
         )
         result = await self.session.execute(stmt)
-        days = result.scalars().all()
+        days = list(result.scalars().all())
+        await self._refresh_stale_weather_if_needed(trip, days)
         return [self._format_day(day, day.activities) for day in days]
 
     async def get_day_model(
@@ -93,7 +157,9 @@ class ItineraryService:
     async def get_day(
         self, trip_id: str, day_id: str, user_id: str
     ) -> ItineraryDayResponse:
+        trip = await self.verify_trip_access(trip_id, user_id)
         day = await self.get_day_model(trip_id, day_id, user_id)
+        await self._refresh_stale_weather_if_needed(trip, [day])
         return self._format_day(day, day.activities)
 
     async def update_day(
@@ -160,6 +226,7 @@ class ItineraryService:
             booking_required=req.booking_required,
             booking_url=req.booking_url,
             order_index=req.order_index,
+            is_user_approved=req.is_user_approved,
             provenance_metadata=req.provenance_metadata or {},
         )
         self.session.add(activity)
@@ -246,6 +313,28 @@ class ItineraryService:
         if req.provenance_metadata is not None:
             activity.provenance_metadata = req.provenance_metadata
 
+        content_modified = any(
+            field is not None
+            for field in (
+                req.name,
+                req.category,
+                req.description,
+                req.start_time,
+                req.end_time,
+                req.duration_minutes,
+                req.location_name,
+                req.latitude,
+                req.longitude,
+                req.estimated_cost,
+                req.booking_required,
+                req.booking_url,
+            )
+        )
+        if req.is_user_approved is not None:
+            activity.is_user_approved = req.is_user_approved
+        elif content_modified:
+            activity.is_user_approved = True
+
         await self.session.flush()
         return self._format_activity(activity)
 
@@ -324,6 +413,7 @@ class ItineraryService:
             booking_required=act.booking_required,
             booking_url=act.booking_url,
             order_index=act.order_index,
+            is_user_approved=bool(act.is_user_approved),
             provenance_metadata=act.provenance_metadata or {},
             created_at=act.created_at,
             updated_at=act.updated_at,

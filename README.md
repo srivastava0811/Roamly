@@ -1,178 +1,156 @@
-# Roamly — Autonomous AI Travel Operating System
+# Roamly — Budget-First AI Travel Planning Platform
 
 <div align="center">
 
-[![CI](https://github.com/roamly/roamly/actions/workflows/ci.yml/badge.svg)](https://github.com/roamly/roamly/actions/workflows/ci.yml)
-[![Turborepo](https://img.shields.io/badge/Turborepo-2.x-EF4444.svg)](https://turbo.build/)
+[![CI](https://github.com/srivastava0811/Roamly/actions/workflows/ci.yml/badge.svg)](https://github.com/srivastava0811/Roamly/actions/workflows/ci.yml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
-[![Next.js](https://img.shields.io/badge/Next.js-15.x-000000.svg)](https://nextjs.org/)
-[![Expo](https://img.shields.io/badge/Expo-52.x-000020.svg)](https://expo.dev/)
+[![Next.js](https://img.shields.io/badge/Next.js-15-000000.svg)](https://nextjs.org/)
+[![Expo](https://img.shields.io/badge/Expo-52-000020.svg)](https://expo.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6.svg)](https://www.typescriptlang.org/)
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB.svg)](https://www.python.org/)
 
-**Production-oriented cross-platform AI travel operating system monorepo.**
+**Cross-platform travel planning powered by deterministic budgeting, real-world geographic and weather grounding, and coordinated AI agents.**  
 *Target Release Milestone: December 15, 2026*
 
 </div>
 
 ---
 
-## 1. Product Vision
+## Overview
 
-Roamly is an intelligent travel operating system designed to replace fragmented booking spreadsheets, disconnected apps, and hallucination-prone travel planners.
+Roamly replaces fragmented spreadsheets and hallucination-prone travel chatbots with a unified web and mobile planning platform engineered around strict reliability and cost discipline:
 
-Key Capabilities:
-- **Budget-First Discovery**: Mathematical ceiling exploration. No hallucinated travel costs.
-- **Coordinated Agent Graph**: 8 specialized agents communicating through typed shared state with visible execution progress.
-- **Deterministic Budget Arithmetic**: Integer-cent financial validation protected by SHA-256 checksums.
-- **Dependency-Aware Replanning**: Modifying a date or hotel recalibrates downstream schedules without costly full replanning.
-- **Free-First Provider Gateway**: Out-of-the-box support for open-source providers (Open-Meteo, MapLibre, Nominatim, OSRM) with offline mock fallbacks.
-- **Unified Cross-Platform Core**: Shared generated TypeScript API client for Next.js Web and Expo Native Mobile.
-- **$40–$60 Hard Cost Ceiling**: Engineered for $0 recurring monthly infrastructure during early development.
+- **OpenAPI as Single Source of Truth**: FastAPI schemas (`apps/api/app/schemas`) drive generated TypeScript contracts across Next.js web and Expo mobile.
+- **Deterministic Financial & Temporal Logic**: All budget allocations and category rollups run in integer-cent arithmetic (`BudgetService` & `@roamly/shared-utils`) verified with SHA-256 checksums—never by an LLM.
+- **Fact vs. Estimate Transparency**: Live Open-Meteo weather (`16`-day window), OpenStreetMap Nominatim coordinates/POIs, deterministic estimates (`>16`-day seasonal placeholders), and AI-synthesized itinerary suggestions are tracked with explicit provenance.
+- **Strictly 8 Logical Agents**: `Orchestrator`, `Destination Discovery`, `Transportation & Mobility`, `Accommodation`, `Itinerary & Routing`, `Budget`, `Weather & Wardrobe`, and `Group Coordination` (with Inspiration Analysis designed as a reusable domain service).
+- **Zero Client Secrets & $40–$60 Budget Ceiling**: All AI keys (`GEMINI_API_KEY`) and service credentials stay server-side; infrastructure targets `$0/month` recurring free-tier services.
 
 ---
 
-## 2. Monorepo Structure
+## Current Capabilities (Milestones 1 & 2)
 
-```text
-roamly/
-├── apps/
-│   ├── api/                     # Python FastAPI Backend Core
-│   │   ├── app/
-│   │   │   ├── api/v1/          # Versioned REST & SSE Endpoints
-│   │   │   ├── agents/          # 8 Logical Agent Definitions & Registry
-│   │   │   ├── workflows/       # LangGraph TravelPlanState & Replanning Graph
-│   │   │   ├── providers/       # Gateway with Places, Maps, Weather, Flights, Lodging, Transit
-│   │   │   ├── services/        # TripService, BudgetService (Deterministic Math)
-│   │   │   ├── repositories/    # Async SQLAlchemy 2 Repositories
-│   │   │   ├── models/          # Database Models (User, Trip, ItineraryDay, Revision)
-│   │   │   ├── schemas/         # Pydantic v2 Contract Schemas
-│   │   │   ├── core/            # Configuration, Structured Logging, Custom Exceptions
-│   │   │   ├── db/              # Async Engine, Session Lifecycle, Health Check
-│   │   │   └── events/          # In-Memory Event Publisher for SSE Streams
-│   │   ├── alembic/             # Database Migration Scripts
-│   │   ├── tests/               # Pytest Test Suite (Health, Trips, Budget)
-│   │   └── requirements.txt     # Python Dependencies
-│   ├── web/                     # Next.js 15 App Router Frontend
-│   │   ├── src/app/             # Landing Page, Dashboard, Layout, Styling
-│   │   ├── src/components/      # SystemStatus, shadcn/ui-compatible primitives
-│   │   └── tailwind.config.ts   # Design Tokens Tailwind Theme Extension
-│   └── mobile/                  # React Native / Expo Router Cross-Platform Mobile
-│       ├── src/app/             # Expo File-Based Navigation (Tabs, Screens)
-│       └── app.json             # Expo Configuration
-├── packages/
-│   ├── api-client/              # Type-Safe API Client (Exported from FastAPI OpenAPI)
-│   ├── shared-types/            # Canonical TypeScript Interfaces & Enums
-│   ├── shared-utils/            # Deterministic Money Math, Date & Geo Utilities
-│   └── design-tokens/           # Universal Design Tokens (Colors, Spacing, Typography)
-├── docs/                        # Complete Architectural & Engineering Documentation
-│   ├── ARCHITECTURE.md          # Topology, Data Flows, Boundaries, Security
-│   ├── API_CONTRACTS.md         # OpenAPI Authority, Error Codes, Generation Policy
-│   ├── DATA_MODELS.md           # Proposed Domain Entities, ER Diagram, Revisions
-│   ├── AGENT_DESIGN.md          # 8 Logical Agents, LangGraph State, Tool Calling
-│   ├── PROVIDER_STRATEGY.md     # Free-First Tiering, Adapters, Provenance Tagging
-│   ├── COST_BUDGET.md           # $60 Ceiling Tracking, Free Quotas, Forbidden Spend
-│   ├── DEVELOPMENT_ROADMAP.md   # Milestones through December 15, 2026
-│   └── DECISIONS.md             # Architecture Decision Records (ADR-001 to ADR-010)
-├── scripts/                     # Tooling (OpenAPI export, client generator)
-├── .github/workflows/           # GitHub Actions CI Workflow
-├── AGENTS.md                    # Multi-Agent Collaboration Protocol & Ownership
-├── pnpm-workspace.yaml          # Monorepo Workspace Configuration
-├── turbo.json                   # Turborepo Build Pipelines
-└── package.json                 # Monorepo Root Scripts & Tools
-```
+- **Supabase Auth & First-Time "This or That" Onboarding (`/login`, `/onboarding`, `/settings/preferences`)**
+  - Cryptographic JWT verification (`ES256`/`RS256` JWKS and `HS256`) with automatic user provisioning and per-user resource isolation.
+  - Skippable visual "This or That" preference questionnaire persisting travel styles, interests, preferred activities, accommodation/transport styles, dietary needs, travel pace, budget comfort tier, and optional accessibility needs to PostgreSQL (`user_preferences`).
+  - Saved preferences automatically merge into AI trip planning and remain editable at `/settings/preferences`.
+
+- **Option-Based Create Trip Wizard & Visual Dashboard (`/dashboard`, `/trips/new`)**
+  - Tap-first multi-step trip builder requiring minimal typing: curated photo destination cards (plus optional custom city lookup), departure hubs, seasonal or exact dates, party size & children age-group presets, budget comfort tiers, and pre-filled mobility/stay tags.
+  - Visual dashboard trip cards displaying destination imagery, origin-to-destination routes, dates, party/children counts, budget caps, and planning status.
+
+- **AI Itinerary Workspace & Real External Providers (`/trips/[id]`)**
+  - Single-pass structured JSON itinerary generation via `gemini-3.1-flash-lite` (with automatic multi-model failover and deterministic fallback).
+  - OpenStreetMap Nominatim geocoding and POI grounding protected by a `1 req/sec` rate limiter and `24h` in-memory TTL cache.
+  - Open-Meteo `16`-day live weather forecasts with explicit `"Estimate (Live accurate data not available yet)"` entries beyond 16 days and automatic daily rolling refresh.
+  - Curated destination hero banners and category-matched activity photography, manual day/activity CRUD, real-time budget breakdown updates, and **Activity Pin/Lock toggles (`is_user_approved`)** to protect user choices during future selective replanning.
 
 ---
 
-## 3. Quickstart & Setup
+## Monorepo Architecture
+
+| Workspace | Stack | Purpose |
+|---|---|---|
+| `apps/api` | Python 3.11+, FastAPI, SQLAlchemy 2, Alembic | REST & SSE API, Auth JWT verification, agents, providers, PostgreSQL/SQLite persistence |
+| `apps/web` | Next.js 15 App Router, Tailwind CSS | Web dashboard, "This or That" onboarding, option-based wizard, trip workspace |
+| `apps/mobile` | React Native, Expo Router 52 | Mobile client scaffold consuming shared types & API client *(full parity in M8)* |
+| `packages/api-client` | TypeScript (`RoamlyApiClient`) | Typed HTTP/SSE client synced from `packages/api-client/openapi.json` |
+| `packages/shared-types` | TypeScript | Canonical cross-platform domain interfaces & enums |
+| `packages/shared-utils` | TypeScript, Vitest | Integer-cent money formatting, date range & Haversine geo helpers |
+| `packages/design-tokens` | TypeScript | Shared Emerald/Neutral color palettes, spacing, and typography tokens |
+
+---
+
+## Local Development Setup
 
 ### Prerequisites
-- **Node.js**: `v20.0.0` or higher (verified on v26.13)
-- **pnpm**: `v9.0.0` or higher (tested with v12.18)
-- **Python**: `3.11` or higher (verified on 3.11.9)
+- **Node.js** `>= 20.0.0`
+- **pnpm** `>= 9.0.0`
+- **Python** `>= 3.11`
 
 ### 1. Install Dependencies
 ```bash
-# Install Node workspace dependencies
+# Node workspaces
 pnpm install
 
-# Set up Python backend virtual environment
+# Python backend virtual environment
 python -m venv apps/api/.venv
 
-# Activate virtual environment (Windows PowerShell)
+# Activate (Windows PowerShell)
 .\apps\api\.venv\Scripts\Activate.ps1
-# (Or on Linux/macOS: source apps/api/.venv/bin/activate)
+# Or Linux/macOS: source apps/api/.venv/bin/activate
 
-# Install Python backend dependencies
+# Install Python packages
 pip install -r apps/api/requirements.txt
 ```
 
-### 2. Environment Variables
-Copy the root `.env.example` to `.env` or application-specific directories:
+### 2. Configure Environment Variables
+Copy the `.env.example` templates and fill in your Supabase & Gemini credentials (keep `GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` strictly in `apps/api/.env`—never expose them via `NEXT_PUBLIC_*` or `EXPO_PUBLIC_*`):
+
 ```bash
 cp .env.example .env
 cp apps/api/.env.example apps/api/.env
-cp apps/web/.env.example apps/web/.env
+cp apps/web/.env.example apps/web/.env.local
 cp apps/mobile/.env.example apps/mobile/.env
 ```
 
----
-
-## 4. Running the Applications
-
-### Start Backend API (FastAPI)
+### 3. Apply Database Migrations
 ```bash
-# Run FastAPI with live reload on http://localhost:8000
 cd apps/api
-..\..\apps\api\.venv\Scripts\uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+.\.venv\Scripts\alembic upgrade head
 ```
-- Health Check: `http://localhost:8000/health`
-- Interactive Swagger UI: `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
 
-### Start Web Application (Next.js)
+### 4. Run the Services
 ```bash
-# Run Next.js App Router on http://localhost:3000
+# Terminal 1 — FastAPI Backend (http://localhost:8000, Swagger at /docs)
+cd apps/api
+.\.venv\Scripts\uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+# Terminal 2 — Next.js Web App (http://localhost:3000)
 pnpm --filter @roamly/web dev
-```
-- Landing Page: `http://localhost:3000`
-- Dashboard: `http://localhost:3000/dashboard`
 
-### Start Mobile Application (Expo)
-```bash
-# Launch Expo dev server on http://localhost:8081
+# Optional Terminal 3 — Expo Mobile Dev Server
 pnpm --filter @roamly/mobile start
 ```
 
-### Run All Applications Concurrently
+Or run workspace dev tasks together via Turborepo:
 ```bash
 pnpm dev
 ```
 
 ---
 
-## 5. Testing & Verification
+## Testing & Contract Synchronization
 
-| Test Target | Command | Technology |
+| Check | Command | Scope |
 |---|---|---|
-| **Backend API Tests** | `.\apps\api\.venv\Scripts\python -m pytest apps/api/tests -v` | pytest, httpx, aiosqlite |
-| **Shared Utils Tests** | `pnpm --filter @roamly/shared-utils test` | Vitest |
-| **Monorepo Typecheck** | `pnpm run typecheck` | Turborepo, TypeScript |
-| **Web Production Build** | `pnpm --filter @roamly/web build` | Next.js 15 Compiler |
-| **Client Regeneration** | `pnpm run generate:client` | Node.js, Python OpenAPI exporter |
+| **Backend API Tests** | `$env:PYTHONPATH="apps/api"; .\apps\api\.venv\Scripts\python -m pytest apps/api/tests -v` | `pytest`, `httpx`, `aiosqlite` (`42` tests) |
+| **Shared Utils Tests** | `pnpm --filter @roamly/shared-utils test` | `Vitest` (`7` tests) |
+| **Monorepo Typecheck** | `pnpm run typecheck` | All 6 TypeScript packages (`10` Turbo tasks) |
+| **Web Production Build** | `pnpm --filter @roamly/web build` | Next.js 15 production build |
+| **OpenAPI Schema Sync** | `pnpm run generate:client` | Exports `packages/api-client/openapi.json` from FastAPI |
 
 ---
 
-## 6. Coding Agent Collaboration
+## Roadmap & Documentation
 
-AI coding agents and human engineers must adhere strictly to [AGENTS.md](./AGENTS.md):
-- **Frontend Agents**: Own `apps/web`, `apps/mobile`, and UI design tokens.
-- **Backend Agents**: Own `apps/api`, database models, Alembic migrations, and agent orchestration.
-- **Contract Rule**: Never manually edit client types. All changes originate in `apps/api/app/schemas/` and flow through `scripts/generate-client.mjs`.
+| Milestone | Scope | Status |
+|---|---|---|
+| **M1** | User Profile & "This or That" Onboarding Preferences | Completed |
+| **M2** | Extended Trip/Activity Contracts, Nominatim Cache/Throttle & Option Wizard | Completed |
+| **M3** | Explore Destinations Experience & Saved Destinations (`/explore`) | Next |
+| **M4** | AI Inspiration Analysis Service (YouTube, Blogs, Social Metadata & Uploads) | Planned |
+| **M5** | Full 8-Agent Grounding & Live SSE Progress UI | Planned |
+| **M6** | Trip Ripple Selective Replanning & Interactive MapLibre Workspace | Planned |
+| **M7** | Group Coordination, Multi-Traveler Preferences & Voting | Planned |
+| **M8** | Expo Mobile Parity & Production Hardening | Planned |
 
----
-
-## 7. License & Milestone
-
-- Target Release Milestone: **December 15, 2026**
-- Budget Target: **$0 recurring spend / $60 maximum lifetime external budget**
+### Engineering Docs
+- [AGENTS.md](./AGENTS.md) — Multi-agent collaboration & security rules
+- [docs/PRODUCT_REQUIREMENTS.md](./docs/PRODUCT_REQUIREMENTS.md) — End-to-end product specification
+- [docs/GAP_ANALYSIS.md](./docs/GAP_ANALYSIS.md) — Verified codebase audit vs. product vision
+- [docs/USER_FLOWS.md](./docs/USER_FLOWS.md) — User journeys & state diagrams
+- [docs/INSPIRATION_ARCHITECTURE.md](./docs/INSPIRATION_ARCHITECTURE.md) — URL/media inspiration extraction pipeline & SSRF controls
+- [docs/AGENT_INTEGRATION_PLAN.md](./docs/AGENT_INTEGRATION_PLAN.md) — 8-agent orchestration & Trip Ripple replanning design
+- [docs/IMPLEMENTATION_ROADMAP.md](./docs/IMPLEMENTATION_ROADMAP.md) — Vertical-slice milestone sequence
+- [docs/COST_BUDGET.md](./docs/COST_BUDGET.md) — `$40–$60` lifetime budget ceiling, token tracking & API terms

@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import List
+from typing import List, Optional
 from datetime import date
 from pydantic import BaseModel
 from app.providers.base import ProviderResult
@@ -13,6 +13,8 @@ class DailyWeatherForecast(BaseModel):
     precipitation_probability: int
     uv_index: float
     clothing_recommendations: List[str]
+    is_estimate: bool = False
+    estimate_note: Optional[str] = None
 
 
 class BaseWeatherProvider(ABC):

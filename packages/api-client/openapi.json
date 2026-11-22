@@ -28,6 +28,132 @@
         }
       }
     },
+    "/api/v1/users/me": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get Current User Profile",
+        "description": "Returns the authenticated user's profile, onboarding state, and saved travel preferences.",
+        "operationId": "get_current_user_profile_api_v1_users_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_UserProfileResponse_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/me/preferences": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get My Preferences",
+        "description": "Returns the authenticated user's persisted travel preferences, if configured.",
+        "operationId": "get_my_preferences_api_v1_users_me_preferences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_Union_UserPreferenceResponse__NoneType__"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Update My Preferences",
+        "description": "Persists user 'This or That' onboarding preferences and marks onboarding as completed.",
+        "operationId": "update_my_preferences_api_v1_users_me_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPreferenceUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_UserProfileResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/users/me/onboarding/skip": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Skip User Onboarding",
+        "description": "Marks onboarding as completed with neutral default preferences.",
+        "operationId": "skip_user_onboarding_api_v1_users_me_onboarding_skip_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_UserProfileResponse_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/trips": {
       "get": {
         "tags": [
@@ -977,6 +1103,148 @@
         }
       }
     },
+    "/api/v1/places/geocode": {
+      "get": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Geocode Destination",
+        "operationId": "geocode_destination_api_v1_places_geocode_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "Destination city name",
+              "title": "City"
+            },
+            "description": "Destination city name"
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Destination country name",
+              "title": "Country"
+            },
+            "description": "Destination country name"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_GeocodedLocation_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/places/search": {
+      "get": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Search Places",
+        "operationId": "search_places_api_v1_places_search_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "Search query (e.g. museums, cafes)",
+              "title": "Query"
+            },
+            "description": "Search query (e.g. museums, cafes)"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "City context for search",
+              "title": "City"
+            },
+            "description": "City context for search"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Maximum number of results",
+              "default": 10,
+              "title": "Limit"
+            },
+            "description": "Maximum number of results"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_List_PlaceItem__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/agents": {
       "get": {
         "tags": [
@@ -1309,6 +1577,11 @@
             "title": "Order Index",
             "default": 0
           },
+          "is_user_approved": {
+            "type": "boolean",
+            "title": "Is User Approved",
+            "default": true
+          },
           "provenance_metadata": {
             "additionalProperties": true,
             "type": "object",
@@ -1414,6 +1687,11 @@
           "order_index": {
             "type": "integer",
             "title": "Order Index"
+          },
+          "is_user_approved": {
+            "type": "boolean",
+            "title": "Is User Approved",
+            "default": false
           },
           "provenance_metadata": {
             "additionalProperties": true,
@@ -1607,6 +1885,17 @@
               }
             ],
             "title": "Order Index"
+          },
+          "is_user_approved": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is User Approved"
           },
           "provenance_metadata": {
             "anyOf": [
@@ -1855,6 +2144,21 @@
         ],
         "title": "ApiResponseEnvelope[Dict[str, Any]]"
       },
+      "ApiResponseEnvelope_GeocodedLocation_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GeocodedLocation"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[GeocodedLocation]"
+      },
       "ApiResponseEnvelope_ItineraryDayResponse_": {
         "properties": {
           "data": {
@@ -1966,6 +2270,25 @@
         ],
         "title": "ApiResponseEnvelope[List[ItineraryDayResponse]]"
       },
+      "ApiResponseEnvelope_List_PlaceItem__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceItem"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[List[PlaceItem]]"
+      },
       "ApiResponseEnvelope_List_TripResponse__": {
         "properties": {
           "data": {
@@ -2014,6 +2337,43 @@
           "data"
         ],
         "title": "ApiResponseEnvelope[TripResponse]"
+      },
+      "ApiResponseEnvelope_Union_UserPreferenceResponse__NoneType__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserPreferenceResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[Union[UserPreferenceResponse, NoneType]]"
+      },
+      "ApiResponseEnvelope_UserProfileResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UserProfileResponse"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[UserProfileResponse]"
       },
       "BudgetBreakdownSchema": {
         "properties": {
@@ -2154,6 +2514,22 @@
             },
             "type": "array",
             "title": "Clothing Recommendations"
+          },
+          "is_estimate": {
+            "type": "boolean",
+            "title": "Is Estimate",
+            "default": false
+          },
+          "estimate_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Note"
           }
         },
         "type": "object",
@@ -2221,6 +2597,44 @@
           "coordinates"
         ],
         "title": "DestinationSchema"
+      },
+      "GeocodedLocation": {
+        "properties": {
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "UTC"
+          }
+        },
+        "type": "object",
+        "required": [
+          "city",
+          "country",
+          "display_name",
+          "latitude",
+          "longitude"
+        ],
+        "title": "GeocodedLocation"
       },
       "HTTPValidationError": {
         "properties": {
@@ -2474,6 +2888,89 @@
         ],
         "title": "MoneySchema"
       },
+      "OriginLocationSchema": {
+        "properties": {
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "coordinates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoordinatesSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "city"
+        ],
+        "title": "OriginLocationSchema"
+      },
+      "PlaceItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "category",
+          "address",
+          "latitude",
+          "longitude"
+        ],
+        "title": "PlaceItem"
+      },
       "ServiceStatusSchema": {
         "properties": {
           "api": {
@@ -2530,12 +3027,68 @@
             "type": "string",
             "title": "Destination Country"
           },
+          "origin_city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin City"
+          },
+          "origin_country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Country"
+          },
           "party_size": {
             "type": "integer",
             "maximum": 50.0,
             "minimum": 1.0,
             "title": "Party Size",
             "default": 1
+          },
+          "children_count": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Children Count",
+            "default": 0
+          },
+          "children_ages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Children Ages"
+          },
+          "flexible_dates": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flexible Dates"
+          },
+          "trip_preferences": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Trip Preferences"
           },
           "currency": {
             "type": "string",
@@ -2684,9 +3237,48 @@
           "destination": {
             "$ref": "#/components/schemas/DestinationSchema"
           },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OriginLocationSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "party_size": {
             "type": "integer",
             "title": "Party Size"
+          },
+          "children_count": {
+            "type": "integer",
+            "title": "Children Count",
+            "default": 0
+          },
+          "children_ages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Children Ages"
+          },
+          "flexible_dates": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flexible Dates"
+          },
+          "trip_preferences": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Trip Preferences"
           },
           "total_budget": {
             "anyOf": [
@@ -2779,6 +3371,30 @@
             ],
             "title": "End Date"
           },
+          "origin_city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin City"
+          },
+          "origin_country": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Country"
+          },
           "party_size": {
             "anyOf": [
               {
@@ -2791,6 +3407,58 @@
               }
             ],
             "title": "Party Size"
+          },
+          "children_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Children Count"
+          },
+          "children_ages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Children Ages"
+          },
+          "flexible_dates": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flexible Dates"
+          },
+          "trip_preferences": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Preferences"
           },
           "total_budget": {
             "anyOf": [
@@ -2807,6 +3475,326 @@
         },
         "type": "object",
         "title": "TripUpdateRequest"
+      },
+      "UserPreferenceResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "travel_styles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Travel Styles"
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Interests"
+          },
+          "preferred_activities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Preferred Activities"
+          },
+          "accommodation_preferences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Accommodation Preferences"
+          },
+          "transportation_preferences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Transportation Preferences"
+          },
+          "dietary_preferences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dietary Preferences"
+          },
+          "travel_pace": {
+            "type": "string",
+            "title": "Travel Pace"
+          },
+          "budget_tier": {
+            "type": "string",
+            "title": "Budget Tier"
+          },
+          "accessibility_needs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Accessibility Needs"
+          },
+          "this_or_that_choices": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "This Or That Choices"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "travel_styles",
+          "interests",
+          "preferred_activities",
+          "accommodation_preferences",
+          "transportation_preferences",
+          "dietary_preferences",
+          "travel_pace",
+          "budget_tier",
+          "accessibility_needs",
+          "this_or_that_choices",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "UserPreferenceResponse"
+      },
+      "UserPreferenceUpdateRequest": {
+        "properties": {
+          "travel_styles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Travel Styles"
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Interests"
+          },
+          "preferred_activities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Preferred Activities"
+          },
+          "accommodation_preferences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Accommodation Preferences"
+          },
+          "transportation_preferences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Transportation Preferences"
+          },
+          "dietary_preferences": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Dietary Preferences"
+          },
+          "travel_pace": {
+            "type": "string",
+            "enum": [
+              "relaxed",
+              "balanced",
+              "fast_paced"
+            ],
+            "title": "Travel Pace",
+            "default": "balanced"
+          },
+          "budget_tier": {
+            "type": "string",
+            "enum": [
+              "ultra_budget",
+              "budget",
+              "moderate",
+              "upscale",
+              "luxury"
+            ],
+            "title": "Budget Tier",
+            "default": "moderate"
+          },
+          "accessibility_needs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Accessibility Needs"
+          },
+          "this_or_that_choices": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "This Or That Choices"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "preferred_currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Currency"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          }
+        },
+        "type": "object",
+        "title": "UserPreferenceUpdateRequest"
+      },
+      "UserProfileResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "preferred_currency": {
+            "type": "string",
+            "title": "Preferred Currency"
+          },
+          "locale": {
+            "type": "string",
+            "title": "Locale"
+          },
+          "onboarding_completed": {
+            "type": "boolean",
+            "title": "Onboarding Completed"
+          },
+          "preferences": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserPreferenceResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "preferred_currency",
+          "locale",
+          "onboarding_completed",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "UserProfileResponse"
       },
       "ValidationError": {
         "properties": {

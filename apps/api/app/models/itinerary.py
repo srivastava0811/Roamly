@@ -1,7 +1,7 @@
 from typing import List, Optional, TYPE_CHECKING
 from datetime import date
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import String, Integer, Float, Date, ForeignKey, JSON, Boolean
+from sqlalchemy import String, Integer, Float, Date, ForeignKey, JSON, Boolean, false
 from app.db.base import Base, TimestampMixin
 
 if TYPE_CHECKING:
@@ -41,6 +41,12 @@ class Activity(Base, TimestampMixin):
     booking_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     booking_url: Mapped[Optional[str]] = mapped_column(String(1024), nullable=True)
     order_index: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    is_user_approved: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=false(),
+        nullable=False,
+    )
     provenance_metadata: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
     itinerary_day: Mapped["ItineraryDay"] = relationship("ItineraryDay", back_populates="activities")

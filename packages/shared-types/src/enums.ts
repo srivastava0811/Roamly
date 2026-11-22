@@ -1,6 +1,7 @@
 export type TripStatus =
   | 'draft'
   | 'planning'
+  | 'planned'
   | 'proposed'
   | 'confirmed'
   | 'active'

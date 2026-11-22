@@ -5,7 +5,13 @@ from .common import (
     CoordinatesSchema,
     ProvenanceMetadataSchema,
 )
-from .trip import TripCreateRequest, TripUpdateRequest, TripResponse, DestinationSchema
+from .trip import (
+    TripCreateRequest,
+    TripUpdateRequest,
+    TripResponse,
+    DestinationSchema,
+    OriginLocationSchema,
+)
 from .itinerary import (
     ActivityCreateRequest,
     ActivityUpdateRequest,
@@ -21,6 +27,11 @@ from .agent import (
     TripPlanRequest,
     TripPlanGenerationResponse,
 )
+from .user import (
+    UserPreferenceUpdateRequest,
+    UserPreferenceResponse,
+    UserProfileResponse,
+)
 
 __all__ = [
     "ApiResponseEnvelope",
@@ -32,6 +43,7 @@ __all__ = [
     "TripUpdateRequest",
     "TripResponse",
     "DestinationSchema",
+    "OriginLocationSchema",
     "ActivityCreateRequest",
     "ActivityUpdateRequest",
     "ActivityResponse",
@@ -44,4 +56,7 @@ __all__ = [
     "AgentEventSchema",
     "TripPlanRequest",
     "TripPlanGenerationResponse",
+    "UserPreferenceUpdateRequest",
+    "UserPreferenceResponse",
+    "UserProfileResponse",
 ]
