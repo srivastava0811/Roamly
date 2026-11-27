@@ -26,6 +26,8 @@ interface CreateTripWizardProps {
   userProfile?: RoamlyUser | null;
   initialCity?: string;
   initialCountry?: string;
+  initialDays?: number;
+  initialBudgetUsd?: number;
   onTripCreated?: (trip: Trip) => void;
   onCancel?: () => void;
 }
@@ -178,6 +180,8 @@ export function CreateTripWizard({
   userProfile,
   initialCity,
   initialCountry,
+  initialDays,
+  initialBudgetUsd,
   onTripCreated,
   onCancel,
 }: CreateTripWizardProps) {
@@ -188,6 +192,16 @@ export function CreateTripWizard({
         (d) => d.city.toLowerCase() === initialCity.trim().toLowerCase()
       )
     : undefined;
+
+  const closestBudget =
+    typeof initialBudgetUsd === 'number' && !Number.isNaN(initialBudgetUsd) && initialBudgetUsd > 0
+      ? BUDGET_OPTIONS.reduce((best, candidate) =>
+          Math.abs(candidate.amountUSD - initialBudgetUsd) <
+          Math.abs(best.amountUSD - initialBudgetUsd)
+            ? candidate
+            : best
+        )
+      : BUDGET_OPTIONS[1];
 
   // Wizard Step (1: Origin & Destination, 2: Timing, 3: Travelers, Kids & Budget, 4: Review)
   const [step, setStep] = useState<number>(1);
@@ -210,7 +224,7 @@ export function CreateTripWizard({
 
   // Timing selections
   const [selectedDuration, setSelectedDuration] = useState<number>(
-    matchedCurated?.suggestedDays || 5
+    initialDays && initialDays >= 1 ? Math.min(initialDays, 30) : matchedCurated?.suggestedDays || 5
   );
   const [selectedTiming, setSelectedTiming] = useState<string>('next_month');
   const [useExactDates, setUseExactDates] = useState<boolean>(false);
@@ -221,7 +235,7 @@ export function CreateTripWizard({
   const [selectedParty, setSelectedParty] = useState<number>(2);
   const [childrenCount, setChildrenCount] = useState<number>(0);
   const [childrenAges, setChildrenAges] = useState<number[]>([]);
-  const [selectedBudget, setSelectedBudget] = useState<BudgetOption>(BUDGET_OPTIONS[1]);
+  const [selectedBudget, setSelectedBudget] = useState<BudgetOption>(closestBudget);
   const [currency, setCurrency] = useState<string>(userProfile?.preferredCurrency || 'USD');
 
   const [selectedFocusTags, setSelectedFocusTags] = useState<string[]>(

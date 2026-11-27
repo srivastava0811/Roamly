@@ -34,6 +34,9 @@ export default function RootLayout({
                 <Link href="/dashboard" className="hover:text-emerald-600 transition-colors">
                   Dashboard
                 </Link>
+                <Link href="/explore" className="hover:text-emerald-600 transition-colors">
+                  Explore
+                </Link>
               </nav>
             </div>
             <div className="flex items-center gap-3">

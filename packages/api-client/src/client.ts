@@ -12,6 +12,9 @@ import {
   User,
   UserPreference,
   UpdateUserPreferencesRequest,
+  CuratedDestinationSummary,
+  CuratedDestinationDetail,
+  SavedDestinationStatus,
 } from '@roamly/shared-types';
 import { ApiClientError, NetworkError, UnauthorizedError } from './errors';
 
@@ -161,6 +164,16 @@ export interface MutationResult {
   id: string;
 }
 
+export interface ExploreFilters {
+  budget_tier?: string;
+  interest?: string;
+  collection?: string;
+  region?: string;
+  kid_friendly?: boolean;
+  search?: string;
+  match_my_preferences?: boolean;
+}
+
 function toCamelCaseKey(key: string): string {
   return key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
@@ -279,6 +292,64 @@ export class RoamlyApiClient {
     return this.request<ApiResponseEnvelope<User>>('/api/v1/users/me/onboarding/skip', {
       method: 'POST',
     });
+  }
+
+  // -----------------------------------------------------------
+  // Explore Destinations & Saved Bookmarks
+  // -----------------------------------------------------------
+
+  public async getExploreDestinations(
+    filters?: ExploreFilters
+  ): Promise<ApiResponseEnvelope<CuratedDestinationSummary[]>> {
+    const query = new URLSearchParams();
+    if (filters?.budget_tier) query.set('budget_tier', filters.budget_tier);
+    if (filters?.interest) query.set('interest', filters.interest);
+    if (filters?.collection) query.set('collection', filters.collection);
+    if (filters?.region) query.set('region', filters.region);
+    if (filters?.kid_friendly !== undefined) {
+      query.set('kid_friendly', String(filters.kid_friendly));
+    }
+    if (filters?.search) query.set('search', filters.search);
+    if (filters?.match_my_preferences) query.set('match_my_preferences', 'true');
+
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return this.request<ApiResponseEnvelope<CuratedDestinationSummary[]>>(
+      `/api/v1/explore/destinations${suffix}`
+    );
+  }
+
+  public async getExploreDestinationDetail(
+    slug: string
+  ): Promise<ApiResponseEnvelope<CuratedDestinationDetail>> {
+    return this.request<ApiResponseEnvelope<CuratedDestinationDetail>>(
+      `/api/v1/explore/destinations/${encodeURIComponent(slug)}`
+    );
+  }
+
+  public async getSavedDestinations(): Promise<ApiResponseEnvelope<CuratedDestinationSummary[]>> {
+    return this.request<ApiResponseEnvelope<CuratedDestinationSummary[]>>('/api/v1/explore/saved');
+  }
+
+  public async saveDestination(
+    slug: string,
+    notes?: string
+  ): Promise<ApiResponseEnvelope<SavedDestinationStatus>> {
+    return this.request<ApiResponseEnvelope<SavedDestinationStatus>>(
+      `/api/v1/explore/saved/${encodeURIComponent(slug)}`,
+      {
+        method: 'POST',
+        body: notes ? JSON.stringify({ notes }) : undefined,
+      }
+    );
+  }
+
+  public async unsaveDestination(slug: string): Promise<ApiResponseEnvelope<SavedDestinationStatus>> {
+    return this.request<ApiResponseEnvelope<SavedDestinationStatus>>(
+      `/api/v1/explore/saved/${encodeURIComponent(slug)}`,
+      {
+        method: 'DELETE',
+      }
+    );
   }
 
   // -----------------------------------------------------------

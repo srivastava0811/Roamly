@@ -32,6 +32,15 @@ from .user import (
     UserPreferenceResponse,
     UserProfileResponse,
 )
+from .explore import (
+    DailyCostBreakdownSchema,
+    CuratedDestinationSummarySchema,
+    ExplorePlaceHighlightSchema,
+    ExploreWeatherPreviewDaySchema,
+    CuratedDestinationDetailSchema,
+    SaveDestinationRequest,
+    SavedDestinationStatusSchema,
+)
 
 __all__ = [
     "ApiResponseEnvelope",
@@ -59,4 +68,11 @@ __all__ = [
     "UserPreferenceUpdateRequest",
     "UserPreferenceResponse",
     "UserProfileResponse",
+    "DailyCostBreakdownSchema",
+    "CuratedDestinationSummarySchema",
+    "ExplorePlaceHighlightSchema",
+    "ExploreWeatherPreviewDaySchema",
+    "CuratedDestinationDetailSchema",
+    "SaveDestinationRequest",
+    "SavedDestinationStatusSchema",
 ]

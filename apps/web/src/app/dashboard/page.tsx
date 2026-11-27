@@ -8,12 +8,24 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { formatMoney, calculateDaysBetween } from '@roamly/shared-utils';
-import { Trip, User as RoamlyUser } from '@roamly/shared-types';
+import { CuratedDestinationSummary, Trip, User as RoamlyUser } from '@roamly/shared-types';
 import { supabase } from '@/lib/supabase';
 import { apiClient } from '@/lib/api';
 import { CreateTripWizard } from '@/components/trips/create-trip-wizard';
 import { getDestinationImage } from '@/lib/images';
-import { Plus, Calendar, MapPin, Users, ArrowUpRight, CheckCircle, Trash2, SlidersHorizontal, Sparkles } from 'lucide-react';
+import {
+  Plus,
+  Calendar,
+  MapPin,
+  Users,
+  ArrowUpRight,
+  CheckCircle,
+  Trash2,
+  SlidersHorizontal,
+  Sparkles,
+  Compass,
+  Bookmark,
+} from 'lucide-react';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -21,6 +33,7 @@ export default function DashboardPage() {
   const [userProfile, setUserProfile] = useState<RoamlyUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [savedDestinations, setSavedDestinations] = useState<CuratedDestinationSummary[]>([]);
   const [loadingTrips, setLoadingTrips] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showCreateWizard, setShowCreateWizard] = useState(false);
@@ -29,9 +42,10 @@ export default function DashboardPage() {
     setLoadingTrips(true);
     setError(null);
     try {
-      const [profileRes, tripsRes] = await Promise.all([
+      const [profileRes, tripsRes, savedRes] = await Promise.all([
         apiClient.getMe(),
         apiClient.getTrips(),
+        apiClient.getSavedDestinations().catch(() => ({ data: [] as CuratedDestinationSummary[] })),
       ]);
       if (!profileRes.data.onboardingCompleted) {
         router.replace('/onboarding');
@@ -39,6 +53,7 @@ export default function DashboardPage() {
       }
       setUserProfile(profileRes.data);
       setTrips(tripsRes.data);
+      setSavedDestinations(savedRes.data);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load trips');
     } finally {
@@ -69,6 +84,7 @@ export default function DashboardPage() {
       } else {
         setUserProfile(null);
         setTrips([]);
+        setSavedDestinations([]);
       }
     });
 
@@ -77,6 +93,15 @@ export default function DashboardPage() {
       listener.subscription.unsubscribe();
     };
   }, [loadDashboardData]);
+
+  const handleUnsaveDestination = async (slug: string) => {
+    try {
+      await apiClient.unsaveDestination(slug);
+      setSavedDestinations((prev) => prev.filter((d) => d.slug !== slug));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to remove saved destination');
+    }
+  };
 
   const handleTripCreated = (newTrip: Trip) => {
     setTrips((prev) => [newTrip, ...prev]);
@@ -254,8 +279,141 @@ export default function DashboardPage() {
         </Card>
       )}
 
+      {/* 3 Primary Experiences */}
+      {user && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+          <Card className="border-emerald-200 bg-emerald-50/40">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-emerald-600" />
+                1. Create a New Trip
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Use the option-based wizard pre-filled with your travel style.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => setShowCreateWizard(true)} className="gap-1.5">
+                  Open Option Quiz
+                </Button>
+                <Link href="/trips/new">
+                  <Button size="sm" variant="outline">Full Page</Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Compass className="w-4 h-4 text-emerald-600" />
+                2. Explore Destinations
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Browse curated guides by estimated daily budget and saved interests.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href="/explore">
+                <Button size="sm" variant="outline" className="gap-1.5">
+                  Browse Curated Places
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Bookmark className="w-4 h-4 text-emerald-600" />
+                3. Saved &amp; Active Plans
+              </CardTitle>
+              <CardDescription className="text-xs">
+                {trips.length} active {trips.length === 1 ? 'trip' : 'trips'} •{' '}
+                {savedDestinations.length} saved {savedDestinations.length === 1 ? 'destination' : 'destinations'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <a href="#your-itineraries">
+                <Button size="sm" variant="ghost" className="px-0 text-emerald-700 hover:bg-transparent">
+                  Jump to Your Itineraries ↓
+                </Button>
+              </a>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Saved Destinations Preview Strip */}
+      {user && savedDestinations.length > 0 && (
+        <div className="mt-8">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-base font-semibold text-neutral-900 flex items-center gap-2">
+              <Bookmark className="w-4 h-4 text-emerald-600" />
+              Saved Destinations for Later
+            </h2>
+            <Link href="/explore" className="text-xs font-medium text-emerald-700 hover:underline">
+              Explore more →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {savedDestinations.map((dest) => {
+              const suggestedTotal = dest.estimatedDailyCostUsd * dest.suggestedDays;
+              return (
+                <Card key={dest.slug} className="overflow-hidden">
+                  <div className="relative h-28 w-full bg-neutral-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={dest.heroImageUrl}
+                      alt={`${dest.name}, ${dest.country}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+                    <div className="absolute bottom-2 left-3 right-3 text-white">
+                      <div className="text-sm font-bold leading-tight">{dest.name}</div>
+                      <div className="text-[11px] text-neutral-200">
+                        {dest.country} • Est. ${dest.estimatedDailyCostUsd}/day
+                      </div>
+                    </div>
+                  </div>
+                  <CardContent className="pt-3 flex items-center justify-between gap-2">
+                    <Link
+                      href={`/trips/new?city=${encodeURIComponent(dest.name)}&country=${encodeURIComponent(
+                        dest.country
+                      )}&days=${dest.suggestedDays}&budget=${suggestedTotal}`}
+                    >
+                      <Button size="sm" className="text-xs h-7 px-2.5">
+                        Plan Trip
+                      </Button>
+                    </Link>
+                    <div className="flex items-center gap-1">
+                      <Link href={`/explore/${dest.slug}`}>
+                        <Button size="sm" variant="ghost" className="text-xs h-7 px-2">
+                          Guide
+                        </Button>
+                      </Link>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleUnsaveDestination(dest.slug)}
+                        title="Remove saved destination"
+                        className="h-7 w-7 p-0 text-neutral-400 hover:text-red-600"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Trip List */}
-      <div className="mt-10">
+      <div id="your-itineraries" className="mt-10">
         <h2 className="text-lg font-semibold text-neutral-900 mb-4">Your Itineraries</h2>
 
         {loadingTrips ? (

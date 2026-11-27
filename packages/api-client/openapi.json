@@ -154,6 +154,351 @@
         ]
       }
     },
+    "/api/v1/explore/destinations": {
+      "get": {
+        "tags": [
+          "Explore"
+        ],
+        "summary": "List Explore Destinations",
+        "description": "Returns curated destination collections with honest daily estimates and preference match scoring.",
+        "operationId": "list_explore_destinations_api_v1_explore_destinations_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "budget_tier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "budget | moderate | upscale",
+              "title": "Budget Tier"
+            },
+            "description": "budget | moderate | upscale"
+          },
+          {
+            "name": "interest",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Interest tag filter",
+              "title": "Interest"
+            },
+            "description": "Interest tag filter"
+          },
+          {
+            "name": "collection",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Curated collection tag",
+              "title": "Collection"
+            },
+            "description": "Curated collection tag"
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Geographic region filter",
+              "title": "Region"
+            },
+            "description": "Geographic region filter"
+          },
+          {
+            "name": "kid_friendly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Family/kid-friendly filter",
+              "title": "Kid Friendly"
+            },
+            "description": "Family/kid-friendly filter"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional city/country keyword",
+              "title": "Search"
+            },
+            "description": "Optional city/country keyword"
+          },
+          {
+            "name": "match_my_preferences",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Sort by onboarding preference match",
+              "default": false,
+              "title": "Match My Preferences"
+            },
+            "description": "Sort by onboarding preference match"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_List_CuratedDestinationSummarySchema__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/explore/destinations/{slug}": {
+      "get": {
+        "tags": [
+          "Explore"
+        ],
+        "summary": "Get Explore Destination Detail",
+        "description": "Returns full curated destination guide with POI highlights and 5-day weather preview.",
+        "operationId": "get_explore_destination_detail_api_v1_explore_destinations__slug__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_CuratedDestinationDetailSchema_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/explore/saved": {
+      "get": {
+        "tags": [
+          "Explore"
+        ],
+        "summary": "List Saved Destinations",
+        "description": "Lists destinations bookmarked by the authenticated user.",
+        "operationId": "list_saved_destinations_api_v1_explore_saved_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_List_CuratedDestinationSummarySchema__"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/explore/saved/{slug}": {
+      "post": {
+        "tags": [
+          "Explore"
+        ],
+        "summary": "Save Destination",
+        "description": "Bookmarks a curated destination for the authenticated user.",
+        "operationId": "save_destination_api_v1_explore_saved__slug__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SaveDestinationRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_SavedDestinationStatusSchema_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Explore"
+        ],
+        "summary": "Unsave Destination",
+        "description": "Removes a destination bookmark for the authenticated user.",
+        "operationId": "unsave_destination_api_v1_explore_saved__slug__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_SavedDestinationStatusSchema_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips": {
       "get": {
         "tags": [
@@ -2127,6 +2472,21 @@
         ],
         "title": "ApiResponseEnvelope[BudgetBreakdownSchema]"
       },
+      "ApiResponseEnvelope_CuratedDestinationDetailSchema_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CuratedDestinationDetailSchema"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[CuratedDestinationDetailSchema]"
+      },
       "ApiResponseEnvelope_Dict_str__Any__": {
         "properties": {
           "data": {
@@ -2211,6 +2571,25 @@
           "data"
         ],
         "title": "ApiResponseEnvelope[List[AgentEventSchema]]"
+      },
+      "ApiResponseEnvelope_List_CuratedDestinationSummarySchema__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CuratedDestinationSummarySchema"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[List[CuratedDestinationSummarySchema]]"
       },
       "ApiResponseEnvelope_List_DailyWeatherForecast__": {
         "properties": {
@@ -2307,6 +2686,21 @@
           "data"
         ],
         "title": "ApiResponseEnvelope[List[TripResponse]]"
+      },
+      "ApiResponseEnvelope_SavedDestinationStatusSchema_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SavedDestinationStatusSchema"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[SavedDestinationStatusSchema]"
       },
       "ApiResponseEnvelope_TripPlanGenerationResponse_": {
         "properties": {
@@ -2481,6 +2875,328 @@
         ],
         "title": "CoordinatesSchema"
       },
+      "CuratedDestinationDetailSchema": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "region": {
+            "type": "string",
+            "title": "Region"
+          },
+          "tagline": {
+            "type": "string",
+            "title": "Tagline"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "coordinates": {
+            "$ref": "#/components/schemas/CoordinatesSchema"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "collection_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Collection Tags"
+          },
+          "interest_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Interest Tags"
+          },
+          "budget_tier": {
+            "type": "string",
+            "title": "Budget Tier"
+          },
+          "estimated_daily_cost_usd": {
+            "type": "integer",
+            "title": "Estimated Daily Cost Usd"
+          },
+          "daily_cost_breakdown": {
+            "$ref": "#/components/schemas/DailyCostBreakdownSchema"
+          },
+          "best_months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Best Months"
+          },
+          "kid_friendly": {
+            "type": "boolean",
+            "title": "Kid Friendly"
+          },
+          "suggested_days": {
+            "type": "integer",
+            "title": "Suggested Days"
+          },
+          "hero_image_url": {
+            "type": "string",
+            "title": "Hero Image Url"
+          },
+          "image_attribution": {
+            "type": "string",
+            "title": "Image Attribution"
+          },
+          "cost_provenance": {
+            "$ref": "#/components/schemas/ProvenanceMetadataSchema"
+          },
+          "is_saved": {
+            "type": "boolean",
+            "title": "Is Saved",
+            "default": false
+          },
+          "matched_interests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matched Interests"
+          },
+          "preference_match_score": {
+            "type": "integer",
+            "title": "Preference Match Score",
+            "default": 0
+          },
+          "highlights_pois": {
+            "items": {
+              "$ref": "#/components/schemas/ExplorePlaceHighlightSchema"
+            },
+            "type": "array",
+            "title": "Highlights Pois"
+          },
+          "pois_provenance": {
+            "$ref": "#/components/schemas/ProvenanceMetadataSchema"
+          },
+          "weather_preview": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreWeatherPreviewDaySchema"
+            },
+            "type": "array",
+            "title": "Weather Preview"
+          },
+          "weather_provenance": {
+            "$ref": "#/components/schemas/ProvenanceMetadataSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "country",
+          "region",
+          "tagline",
+          "description",
+          "coordinates",
+          "timezone",
+          "collection_tags",
+          "interest_tags",
+          "budget_tier",
+          "estimated_daily_cost_usd",
+          "daily_cost_breakdown",
+          "best_months",
+          "kid_friendly",
+          "suggested_days",
+          "hero_image_url",
+          "image_attribution",
+          "cost_provenance",
+          "pois_provenance",
+          "weather_provenance"
+        ],
+        "title": "CuratedDestinationDetailSchema"
+      },
+      "CuratedDestinationSummarySchema": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country"
+          },
+          "region": {
+            "type": "string",
+            "title": "Region"
+          },
+          "tagline": {
+            "type": "string",
+            "title": "Tagline"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "coordinates": {
+            "$ref": "#/components/schemas/CoordinatesSchema"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "collection_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Collection Tags"
+          },
+          "interest_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Interest Tags"
+          },
+          "budget_tier": {
+            "type": "string",
+            "title": "Budget Tier"
+          },
+          "estimated_daily_cost_usd": {
+            "type": "integer",
+            "title": "Estimated Daily Cost Usd"
+          },
+          "daily_cost_breakdown": {
+            "$ref": "#/components/schemas/DailyCostBreakdownSchema"
+          },
+          "best_months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Best Months"
+          },
+          "kid_friendly": {
+            "type": "boolean",
+            "title": "Kid Friendly"
+          },
+          "suggested_days": {
+            "type": "integer",
+            "title": "Suggested Days"
+          },
+          "hero_image_url": {
+            "type": "string",
+            "title": "Hero Image Url"
+          },
+          "image_attribution": {
+            "type": "string",
+            "title": "Image Attribution"
+          },
+          "cost_provenance": {
+            "$ref": "#/components/schemas/ProvenanceMetadataSchema"
+          },
+          "is_saved": {
+            "type": "boolean",
+            "title": "Is Saved",
+            "default": false
+          },
+          "matched_interests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Matched Interests"
+          },
+          "preference_match_score": {
+            "type": "integer",
+            "title": "Preference Match Score",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "country",
+          "region",
+          "tagline",
+          "description",
+          "coordinates",
+          "timezone",
+          "collection_tags",
+          "interest_tags",
+          "budget_tier",
+          "estimated_daily_cost_usd",
+          "daily_cost_breakdown",
+          "best_months",
+          "kid_friendly",
+          "suggested_days",
+          "hero_image_url",
+          "image_attribution",
+          "cost_provenance"
+        ],
+        "title": "CuratedDestinationSummarySchema"
+      },
+      "DailyCostBreakdownSchema": {
+        "properties": {
+          "lodging": {
+            "type": "integer",
+            "title": "Lodging"
+          },
+          "dining": {
+            "type": "integer",
+            "title": "Dining"
+          },
+          "activities": {
+            "type": "integer",
+            "title": "Activities"
+          },
+          "local_transit": {
+            "type": "integer",
+            "title": "Local Transit"
+          },
+          "total_usd": {
+            "type": "integer",
+            "title": "Total Usd"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "USD"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lodging",
+          "dining",
+          "activities",
+          "local_transit",
+          "total_usd"
+        ],
+        "title": "DailyCostBreakdownSchema"
+      },
       "DailyWeatherForecast": {
         "properties": {
           "forecast_date": {
@@ -2597,6 +3313,82 @@
           "coordinates"
         ],
         "title": "DestinationSchema"
+      },
+      "ExplorePlaceHighlightSchema": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "category",
+          "address",
+          "latitude",
+          "longitude"
+        ],
+        "title": "ExplorePlaceHighlightSchema"
+      },
+      "ExploreWeatherPreviewDaySchema": {
+        "properties": {
+          "forecast_date": {
+            "type": "string",
+            "title": "Forecast Date"
+          },
+          "temp_max_celsius": {
+            "type": "number",
+            "title": "Temp Max Celsius"
+          },
+          "temp_min_celsius": {
+            "type": "number",
+            "title": "Temp Min Celsius"
+          },
+          "weather_condition": {
+            "type": "string",
+            "title": "Weather Condition"
+          },
+          "precipitation_probability": {
+            "type": "integer",
+            "title": "Precipitation Probability"
+          },
+          "is_estimate": {
+            "type": "boolean",
+            "title": "Is Estimate",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "forecast_date",
+          "temp_max_celsius",
+          "temp_min_celsius",
+          "weather_condition",
+          "precipitation_probability"
+        ],
+        "title": "ExploreWeatherPreviewDaySchema"
       },
       "GeocodedLocation": {
         "properties": {
@@ -2970,6 +3762,105 @@
           "longitude"
         ],
         "title": "PlaceItem"
+      },
+      "ProvenanceMetadataSchema": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "provider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Name"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          },
+          "confidence_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Score"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "title": "ProvenanceMetadataSchema"
+      },
+      "SaveDestinationRequest": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "SaveDestinationRequest"
+      },
+      "SavedDestinationStatusSchema": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "destination_slug": {
+            "type": "string",
+            "title": "Destination Slug"
+          },
+          "is_saved": {
+            "type": "boolean",
+            "title": "Is Saved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "destination_slug",
+          "is_saved"
+        ],
+        "title": "SavedDestinationStatusSchema"
       },
       "ServiceStatusSchema": {
         "properties": {

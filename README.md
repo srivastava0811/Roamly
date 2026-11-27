@@ -138,8 +138,8 @@ pnpm dev
 |---|---|---|
 | **M1** | User Profile & "This or That" Onboarding Preferences | Completed |
 | **M2** | Extended Trip/Activity Contracts, Nominatim Cache/Throttle & Option Wizard | Completed |
-| **M3** | Explore Destinations Experience & Saved Destinations (`/explore`) | Next |
-| **M4** | AI Inspiration Analysis Service (YouTube, Blogs, Social Metadata & Uploads) | Planned |
+| **M3** | Explore Destinations Experience & Saved Destinations (`/explore`) | Completed |
+| **M4** | AI Inspiration Analysis Service (YouTube, Blogs, Social Metadata & Uploads) | Next |
 | **M5** | Full 8-Agent Grounding & Live SSE Progress UI | Planned |
 | **M6** | Trip Ripple Selective Replanning & Interactive MapLibre Workspace | Planned |
 | **M7** | Group Coordination, Multi-Traveler Preferences & Voting | Planned |

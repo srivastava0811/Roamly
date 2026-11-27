@@ -7,6 +7,7 @@ from app.models.itinerary import (
     TransportationOption,
 )
 from app.models.agent import AgentRun, AgentEvent
+from app.models.explore import CuratedDestination, SavedDestination
 
 __all__ = [
     "User",
@@ -20,4 +21,6 @@ __all__ = [
     "TransportationOption",
     "AgentRun",
     "AgentEvent",
+    "CuratedDestination",
+    "SavedDestination",
 ]

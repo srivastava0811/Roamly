@@ -6,3 +6,4 @@ export * from './itinerary';
 export * from './budget';
 export * from './group';
 export * from './agent';
+export * from './explore';

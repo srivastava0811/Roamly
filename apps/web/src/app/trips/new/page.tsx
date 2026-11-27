@@ -14,6 +14,10 @@ function NewTripWizardContent() {
   const searchParams = useSearchParams();
   const initialCity = searchParams.get('city') || undefined;
   const initialCountry = searchParams.get('country') || undefined;
+  const daysRaw = Number(searchParams.get('days'));
+  const budgetRaw = Number(searchParams.get('budget'));
+  const initialDays = Number.isFinite(daysRaw) && daysRaw > 0 ? daysRaw : undefined;
+  const initialBudgetUsd = Number.isFinite(budgetRaw) && budgetRaw > 0 ? budgetRaw : undefined;
 
   const [ready, setReady] = useState(false);
   const [userProfile, setUserProfile] = useState<RoamlyUser | null>(null);
@@ -75,6 +79,8 @@ function NewTripWizardContent() {
         userProfile={userProfile}
         initialCity={initialCity}
         initialCountry={initialCountry}
+        initialDays={initialDays}
+        initialBudgetUsd={initialBudgetUsd}
         onCancel={() => router.push('/dashboard')}
       />
     </div>
