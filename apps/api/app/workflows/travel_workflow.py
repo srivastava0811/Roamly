@@ -3,7 +3,9 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Any, List, Optional, Tuple
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.agents.base import AgentRole
 from app.agents.itinerary_agent import ItineraryPlannerAgent
@@ -12,6 +14,7 @@ from app.core.exceptions import ValidationException
 from app.core.logging import logger
 from app.events.publisher import event_publisher
 from app.models.agent import AgentEvent, AgentRun
+from app.models.inspiration import InspirationFinding
 from app.models.itinerary import Activity, ItineraryDay
 from app.models.trip import Trip, TripRevision
 from app.providers.places import MockPlacesProvider, NominatimPlacesProvider
@@ -24,6 +27,7 @@ from app.schemas.agent import (
 )
 from app.schemas.itinerary import ItineraryDayResponse
 from app.services.budget_service import BudgetService
+from app.services.inspiration_service import InspirationAnalysisService
 from app.services.itinerary_service import ItineraryService
 from app.services.trip_service import TripService
 from app.services.user_service import UserService
@@ -339,6 +343,28 @@ class TravelPlanningWorkflow:
                 limit=12,
             )
 
+            approved_res = await self.session.execute(
+                select(InspirationFinding)
+                .where(
+                    InspirationFinding.trip_id == trip.id,
+                    InspirationFinding.user_id == user_id,
+                    InspirationFinding.approval_status == "approved",
+                )
+                .options(selectinload(InspirationFinding.source))
+            )
+            approved_models = list(approved_res.scalars().all())
+            approved_inspirations = [
+                {
+                    "name": f.name,
+                    "category": f.category,
+                    "address": f.verified_address or f.city_hint or trip.destination.name,
+                    "latitude": f.latitude if f.latitude is not None else trip.destination.latitude,
+                    "longitude": f.longitude if f.longitude is not None else trip.destination.longitude,
+                    "source_evidence": f.source_evidence,
+                }
+                for f in approved_models
+            ]
+
             state: Dict[str, Any] = {
                 "trip_id": trip.id,
                 "user_id": user_id,
@@ -361,6 +387,7 @@ class TravelPlanningWorkflow:
                 "weather_summary": weather_dicts,
                 "packing_list": packing_list,
                 "discovered_places": discovered_places,
+                "approved_inspirations": approved_inspirations,
             }
 
             planner_agent = ItineraryPlannerAgent()
@@ -384,12 +411,18 @@ class TravelPlanningWorkflow:
             # ---------------------------------------------------------
             # Step 3: Persist Itinerary & Recalculate Budget
             # ---------------------------------------------------------
+            # Detach old pinned references before replacing draft itinerary days
+            for f in approved_models:
+                f.pinned_activity_id = None
+            if approved_models:
+                await self.session.flush()
+
             # Replace existing draft itinerary days for clean idempotent planning
             for existing_day in list(trip.itinerary_days):
                 await self.session.delete(existing_day)
             await self.session.flush()
 
-            persisted_day_responses: List[ItineraryDayResponse] = []
+            persisted_day_pairs: List[Tuple[ItineraryDay, List[Activity]]] = []
             category_estimates: Dict[str, float] = {}
 
             for idx, day_payload in enumerate(raw_days):
@@ -487,10 +520,287 @@ class TravelPlanningWorkflow:
                     self.session.add(act_model)
                     day_activities.append(act_model)
 
-                await self.session.flush()
-                persisted_day_responses.append(
-                    ItineraryService._format_day(day_model, day_activities)
+                persisted_day_pairs.append((day_model, day_activities))
+
+            # Preserve every user-approved inspiration finding cleanly as an ADDITION
+            pending_pin_links: List[Tuple[InspirationFinding, Activity]] = []
+            if approved_models:
+                if not persisted_day_pairs:
+                    day1 = ItineraryDay(
+                        id=str(uuid.uuid4()),
+                        trip_id=trip.id,
+                        day_number=1,
+                        date=trip.start_date,
+                        theme_title=f"Day 1 — Inspired Picks in {trip.destination.name}",
+                    )
+                    self.session.add(day1)
+                    persisted_day_pairs.append((day1, []))
+
+                all_generated = [
+                    act
+                    for _, acts in persisted_day_pairs
+                    for act in acts
+                ]
+                for f in approved_models:
+                    f_norm = f.name.strip().lower()
+                    matched_act = next(
+                        (
+                            act
+                            for act in all_generated
+                            if f_norm and (f_norm in act.name.lower() or act.name.lower() in f_norm)
+                        ),
+                        None,
+                    )
+                    source_type = f.source.source_type if f.source else "inspiration"
+                    source_title = f.source.title if f.source else None
+                    if matched_act is not None:
+                        matched_act.is_user_approved = True
+                        matched_act.provenance_metadata = {
+                            **(matched_act.provenance_metadata or {}),
+                            "source": "inspiration_finding",
+                            "source_type": source_type,
+                            "source_title": source_title,
+                            "finding_id": f.id,
+                            "source_evidence": f.source_evidence,
+                            "geo_verified": bool(f.geo_verified),
+                        }
+                        pending_pin_links.append((f, matched_act))
+                    else:
+                        target_day_model, target_acts = min(
+                            persisted_day_pairs,
+                            key=lambda pair: (len(pair[1]), pair[0].day_number),
+                        )
+                        act_category = InspirationAnalysisService._map_finding_to_activity_category(
+                            f.category
+                        )
+                        start_t, end_t, cost_amt, cost_curr = (
+                            InspirationAnalysisService._choose_slot_and_cost(
+                                existing_activities=target_acts,
+                                activity_category=act_category,
+                                cost_tier=f.estimated_cost_tier,
+                                currency=trip.total_budget_currency,
+                            )
+                        )
+                        budget_cat = self._map_activity_budget_category(act_category)
+                        category_estimates[budget_cat] = (
+                            category_estimates.get(budget_cat, 0.0) + cost_amt
+                        )
+                        pinned_act = Activity(
+                            id=str(uuid.uuid4()),
+                            itinerary_day_id=target_day_model.id,
+                            name=f.name,
+                            category=act_category,
+                            description=f.description or f"Added from inspiration: {f.source_evidence}",
+                            start_time=start_t,
+                            end_time=end_t,
+                            duration_minutes=90,
+                            location_name=f.verified_address or f.city_hint or trip.destination.name,
+                            latitude=f.latitude if f.latitude is not None else trip.destination.latitude,
+                            longitude=f.longitude if f.longitude is not None else trip.destination.longitude,
+                            estimated_cost_amount=cost_amt,
+                            estimated_cost_currency=cost_curr,
+                            booking_required=False,
+                            order_index=len(target_acts),
+                            is_user_approved=True,
+                            provenance_metadata={
+                                "source": "inspiration_finding",
+                                "source_type": source_type,
+                                "source_title": source_title,
+                                "finding_id": f.id,
+                                "source_evidence": f.source_evidence,
+                                "geo_verified": bool(f.geo_verified),
+                            },
+                        )
+                        self.session.add(pinned_act)
+                        target_acts.append(pinned_act)
+                        all_generated.append(pinned_act)
+                        pending_pin_links.append((f, pinned_act))
+
+            # Guarantee every day still includes a food stop, a rest break, and non-inspiration highlights
+            used_discovery_names = {
+                act.name.strip().lower()
+                for _, acts in persisted_day_pairs
+                for act in acts
+            }
+            for day_model, day_activities in persisted_day_pairs:
+                if not any(a.category == "dining" for a in day_activities):
+                    d_start, d_end, d_cost, d_curr = (
+                        InspirationAnalysisService._choose_slot_and_cost(
+                            existing_activities=day_activities,
+                            activity_category="dining",
+                            cost_tier="moderate",
+                            currency=trip.total_budget_currency,
+                        )
+                    )
+                    food_act = Activity(
+                        id=str(uuid.uuid4()),
+                        itinerary_day_id=day_model.id,
+                        name=f"Local Culinary & Dining Stop in {trip.destination.name}",
+                        category="dining",
+                        description=f"Enjoy regional dishes and local specialties in {trip.destination.name}.",
+                        start_time=d_start,
+                        end_time=d_end,
+                        duration_minutes=90,
+                        location_name=f"{trip.destination.name} Dining District",
+                        latitude=trip.destination.latitude,
+                        longitude=trip.destination.longitude,
+                        estimated_cost_amount=d_cost,
+                        estimated_cost_currency=d_curr,
+                        booking_required=False,
+                        order_index=len(day_activities),
+                        is_user_approved=False,
+                        provenance_metadata={
+                            "source": "ai_synthesized" if exec_result.model_invoked else "deterministic_estimate",
+                            "provider_name": exec_result.model_identifier,
+                            "run_id": run_id,
+                        },
+                    )
+                    self.session.add(food_act)
+                    day_activities.append(food_act)
+                    category_estimates["food"] = category_estimates.get("food", 0.0) + d_cost
+
+                if not any(a.category == "relaxation" for a in day_activities):
+                    used_starts = {a.start_time for a in day_activities if a.start_time}
+                    rest_slot = next(
+                        (
+                            slot
+                            for slot in [
+                                ("15:30", "16:30"),
+                                ("16:00", "17:00"),
+                                ("11:00", "12:00"),
+                                ("14:30", "15:30"),
+                            ]
+                            if slot[0] not in used_starts
+                        ),
+                        None,
+                    )
+                    if rest_slot is None:
+                        r_start, r_end, _, _ = InspirationAnalysisService._choose_slot_and_cost(
+                            existing_activities=day_activities,
+                            activity_category="relaxation",
+                            cost_tier="budget",
+                            currency=trip.total_budget_currency,
+                        )
+                    else:
+                        r_start, r_end = rest_slot
+                    rest_cost = 12.0
+                    rest_act = Activity(
+                        id=str(uuid.uuid4()),
+                        itinerary_day_id=day_model.id,
+                        name=f"Relaxed Café & Rest Break in {trip.destination.name}",
+                        category="relaxation",
+                        description=f"Unhurried downtime to rest, recharge, and enjoy a local café in {trip.destination.name}.",
+                        start_time=r_start,
+                        end_time=r_end,
+                        duration_minutes=60,
+                        location_name=f"{trip.destination.name} Café Quarter",
+                        latitude=trip.destination.latitude,
+                        longitude=trip.destination.longitude,
+                        estimated_cost_amount=rest_cost,
+                        estimated_cost_currency=trip.total_budget_currency,
+                        booking_required=False,
+                        order_index=len(day_activities),
+                        is_user_approved=False,
+                        provenance_metadata={
+                            "source": "ai_synthesized" if exec_result.model_invoked else "deterministic_estimate",
+                            "provider_name": exec_result.model_identifier,
+                            "run_id": run_id,
+                        },
+                    )
+                    self.session.add(rest_act)
+                    day_activities.append(rest_act)
+                    rest_budget_cat = self._map_activity_budget_category("relaxation")
+                    category_estimates[rest_budget_cat] = (
+                        category_estimates.get(rest_budget_cat, 0.0) + rest_cost
+                    )
+
+                has_local_highlight = any(
+                    a.category not in ("dining", "relaxation")
+                    and (a.provenance_metadata or {}).get("source") != "inspiration_finding"
+                    for a in day_activities
                 )
+                if not has_local_highlight:
+                    unused_place = next(
+                        (
+                            p
+                            for p in discovered_places
+                            if p.get("name")
+                            and str(p["name"]).strip().lower() not in used_discovery_names
+                        ),
+                        None,
+                    )
+                    h_name = (
+                        str(unused_place["name"])
+                        if unused_place
+                        else f"{trip.destination.name} Historic Quarter Walk"
+                    )
+                    used_discovery_names.add(h_name.strip().lower())
+                    h_start, h_end, h_cost, h_curr = (
+                        InspirationAnalysisService._choose_slot_and_cost(
+                            existing_activities=day_activities,
+                            activity_category="sightseeing",
+                            cost_tier="budget",
+                            currency=trip.total_budget_currency,
+                        )
+                    )
+                    highlight_act = Activity(
+                        id=str(uuid.uuid4()),
+                        itinerary_day_id=day_model.id,
+                        name=h_name,
+                        category="sightseeing",
+                        description=f"Explore a signature neighborhood and cultural highlight in {trip.destination.name}.",
+                        start_time=h_start,
+                        end_time=h_end,
+                        duration_minutes=90,
+                        location_name=str(
+                            unused_place.get("address")
+                            if unused_place
+                            else f"{trip.destination.name} Historic Center"
+                        )[:255],
+                        latitude=(
+                            float(unused_place["latitude"])
+                            if unused_place and unused_place.get("latitude") is not None
+                            else trip.destination.latitude
+                        ),
+                        longitude=(
+                            float(unused_place["longitude"])
+                            if unused_place and unused_place.get("longitude") is not None
+                            else trip.destination.longitude
+                        ),
+                        estimated_cost_amount=h_cost,
+                        estimated_cost_currency=h_curr,
+                        booking_required=False,
+                        order_index=len(day_activities),
+                        is_user_approved=False,
+                        provenance_metadata={
+                            "source": "ai_synthesized" if exec_result.model_invoked else "deterministic_estimate",
+                            "provider_name": exec_result.model_identifier,
+                            "run_id": run_id,
+                        },
+                    )
+                    self.session.add(highlight_act)
+                    day_activities.append(highlight_act)
+                    h_budget_cat = self._map_activity_budget_category("sightseeing")
+                    category_estimates[h_budget_cat] = (
+                        category_estimates.get(h_budget_cat, 0.0) + h_cost
+                    )
+
+                day_activities.sort(key=lambda a: (a.start_time or "23:59", a.order_index))
+                for idx_act, act in enumerate(day_activities):
+                    act.order_index = idx_act
+
+            # Phase A flush: insert all ItineraryDay + Activity rows into PostgreSQL first
+            await self.session.flush()
+            # Phase B flush: link inspiration_findings.pinned_activity_id safely after activities exist
+            for finding_obj, act_obj in pending_pin_links:
+                finding_obj.pinned_activity_id = act_obj.id
+            if pending_pin_links:
+                await self.session.flush()
+
+            persisted_day_responses: List[ItineraryDayResponse] = [
+                ItineraryService._format_day(day_model, day_activities)
+                for day_model, day_activities in persisted_day_pairs
+            ]
 
             budget_breakdown = BudgetService.calculate_breakdown(
                 trip_id=trip.id,
@@ -556,17 +866,9 @@ class TravelPlanningWorkflow:
             )
 
         except Exception as exc:
-            agent_run.status = "failed"
-            agent_run.error = str(exc)[:2000]
-            agent_run.completed_at = datetime.now(timezone.utc)
-            await self.session.flush()
-
-            await self._emit_event(
-                run_id=run_id,
-                agent_role=AgentRole.ORCHESTRATOR.value,
-                step_number=99,
-                stage_name="workflow_failed",
-                status="failed",
-                message=f"Workflow failed: {exc}",
-            )
+            try:
+                await self.session.rollback()
+            except Exception:
+                pass
+            logger.error(f"TravelPlanningWorkflow failed for trip {trip_id}: {exc}")
             raise

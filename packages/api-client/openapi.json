@@ -499,6 +499,413 @@
         }
       }
     },
+    "/api/v1/inspirations/quota": {
+      "get": {
+        "tags": [
+          "Inspirations"
+        ],
+        "summary": "Get Inspiration Quota",
+        "description": "Returns daily inspiration analysis usage and remaining quotas for the authenticated user.",
+        "operationId": "get_inspiration_quota_api_v1_inspirations_quota_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_InspirationQuotaResponse_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/inspirations": {
+      "get": {
+        "tags": [
+          "Inspirations"
+        ],
+        "summary": "List Inspirations",
+        "description": "Lists inspiration sources and extracted place findings owned by the authenticated user.",
+        "operationId": "list_inspirations_api_v1_inspirations_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trip_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional trip ID filter",
+              "title": "Trip Id"
+            },
+            "description": "Optional trip ID filter"
+          },
+          {
+            "name": "approval_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional finding approval_status filter",
+              "title": "Approval Status"
+            },
+            "description": "Optional finding approval_status filter"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_List_InspirationSourceResponse__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inspirations/analyze": {
+      "post": {
+        "tags": [
+          "Inspirations"
+        ],
+        "summary": "Analyze Inspiration Url",
+        "description": "Analyzes a travel inspiration URL or pasted notes using metadata-first extraction + geo-verification.",
+        "operationId": "analyze_inspiration_url_api_v1_inspirations_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeInspirationUrlRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_InspirationSourceResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/inspirations/upload": {
+      "post": {
+        "tags": [
+          "Inspirations"
+        ],
+        "summary": "Upload Inspiration Media",
+        "description": "Validates and analyzes an authorized user-uploaded travel image or short MP4 clip.",
+        "operationId": "upload_inspiration_media_api_v1_inspirations_upload_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadInspirationMediaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_InspirationSourceResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/inspirations/findings/{finding_id}": {
+      "patch": {
+        "tags": [
+          "Inspirations"
+        ],
+        "summary": "Update Inspiration Finding Status",
+        "description": "Approves, saves for later, rejects, or links an extracted inspiration finding.",
+        "operationId": "update_inspiration_finding_status_api_v1_inspirations_findings__finding_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "finding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Finding Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInspirationFindingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_InspirationFindingResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inspirations/findings/{finding_id}/apply-to-trip": {
+      "post": {
+        "tags": [
+          "Inspirations"
+        ],
+        "summary": "Apply Finding To Trip",
+        "description": "Approves a finding and pins it as a user-approved Activity inside a Trip itinerary.",
+        "operationId": "apply_finding_to_trip_api_v1_inspirations_findings__finding_id__apply_to_trip_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "finding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Finding Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyFindingToTripRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_ApplyFindingToTripResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inspirations/apply-batch": {
+      "post": {
+        "tags": [
+          "Inspirations"
+        ],
+        "summary": "Apply Findings Batch To Trip",
+        "description": "Approves and schedules a batch of selected inspiration findings evenly across a Trip itinerary.",
+        "operationId": "apply_findings_batch_to_trip_api_v1_inspirations_apply_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchApplyFindingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_BatchApplyFindingsResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/inspirations/{source_id}": {
+      "delete": {
+        "tags": [
+          "Inspirations"
+        ],
+        "summary": "Delete Inspiration Source",
+        "description": "Deletes an inspiration source and its associated candidate findings.",
+        "operationId": "delete_inspiration_source_api_v1_inspirations__source_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_Dict_str__Any__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips": {
       "get": {
         "tags": [
@@ -2427,6 +2834,60 @@
         ],
         "title": "AgentRunSchema"
       },
+      "AnalyzeInspirationUrlRequest": {
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "user_caption": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Caption"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 36
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          },
+          "city_hint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City Hint"
+          }
+        },
+        "type": "object",
+        "title": "AnalyzeInspirationUrlRequest"
+      },
       "ApiResponseEnvelope_ActivityResponse_": {
         "properties": {
           "data": {
@@ -2456,6 +2917,36 @@
           "data"
         ],
         "title": "ApiResponseEnvelope[AgentRunSchema]"
+      },
+      "ApiResponseEnvelope_ApplyFindingToTripResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ApplyFindingToTripResponse"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[ApplyFindingToTripResponse]"
+      },
+      "ApiResponseEnvelope_BatchApplyFindingsResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/BatchApplyFindingsResponse"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[BatchApplyFindingsResponse]"
       },
       "ApiResponseEnvelope_BudgetBreakdownSchema_": {
         "properties": {
@@ -2518,6 +3009,51 @@
           "data"
         ],
         "title": "ApiResponseEnvelope[GeocodedLocation]"
+      },
+      "ApiResponseEnvelope_InspirationFindingResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InspirationFindingResponse"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[InspirationFindingResponse]"
+      },
+      "ApiResponseEnvelope_InspirationQuotaResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InspirationQuotaResponse"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[InspirationQuotaResponse]"
+      },
+      "ApiResponseEnvelope_InspirationSourceResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InspirationSourceResponse"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[InspirationSourceResponse]"
       },
       "ApiResponseEnvelope_ItineraryDayResponse_": {
         "properties": {
@@ -2629,6 +3165,25 @@
           "data"
         ],
         "title": "ApiResponseEnvelope[List[Dict[str, Any]]]"
+      },
+      "ApiResponseEnvelope_List_InspirationSourceResponse__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/InspirationSourceResponse"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[List[InspirationSourceResponse]]"
       },
       "ApiResponseEnvelope_List_ItineraryDayResponse__": {
         "properties": {
@@ -2768,6 +3323,111 @@
           "data"
         ],
         "title": "ApiResponseEnvelope[UserProfileResponse]"
+      },
+      "ApplyFindingToTripRequest": {
+        "properties": {
+          "trip_id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Trip Id"
+          },
+          "day_number": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trip_id"
+        ],
+        "title": "ApplyFindingToTripRequest"
+      },
+      "ApplyFindingToTripResponse": {
+        "properties": {
+          "finding": {
+            "$ref": "#/components/schemas/InspirationFindingResponse"
+          },
+          "activity_id": {
+            "type": "string",
+            "title": "Activity Id"
+          },
+          "itinerary_day_id": {
+            "type": "string",
+            "title": "Itinerary Day Id"
+          },
+          "day_number": {
+            "type": "integer",
+            "title": "Day Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "finding",
+          "activity_id",
+          "itinerary_day_id",
+          "day_number"
+        ],
+        "title": "ApplyFindingToTripResponse"
+      },
+      "BatchApplyFindingsRequest": {
+        "properties": {
+          "trip_id": {
+            "type": "string",
+            "maxLength": 36,
+            "minLength": 1,
+            "title": "Trip Id"
+          },
+          "finding_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Finding Ids"
+          },
+          "day_assignments": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Day Assignments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trip_id",
+          "finding_ids"
+        ],
+        "title": "BatchApplyFindingsRequest"
+      },
+      "BatchApplyFindingsResponse": {
+        "properties": {
+          "applied": {
+            "items": {
+              "$ref": "#/components/schemas/ApplyFindingToTripResponse"
+            },
+            "type": "array",
+            "title": "Applied"
+          },
+          "total_applied": {
+            "type": "integer",
+            "title": "Total Applied",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "BatchApplyFindingsResponse"
       },
       "BudgetBreakdownSchema": {
         "properties": {
@@ -3473,6 +4133,363 @@
           "services"
         ],
         "title": "HealthResponse"
+      },
+      "InspirationFindingResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "city_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City Hint"
+          },
+          "country_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country Hint"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "source_evidence": {
+            "type": "string",
+            "title": "Source Evidence"
+          },
+          "confidence_score": {
+            "type": "number",
+            "title": "Confidence Score"
+          },
+          "estimated_cost_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Cost Tier"
+          },
+          "geo_verified": {
+            "type": "boolean",
+            "title": "Geo Verified"
+          },
+          "verification_status": {
+            "type": "string",
+            "title": "Verification Status"
+          },
+          "verified_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified Address"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "approval_status": {
+            "type": "string",
+            "title": "Approval Status"
+          },
+          "pinned_activity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Activity Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source_id",
+          "user_id",
+          "category",
+          "name",
+          "source_evidence",
+          "confidence_score",
+          "geo_verified",
+          "verification_status",
+          "approval_status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "InspirationFindingResponse"
+      },
+      "InspirationQuotaResponse": {
+        "properties": {
+          "url_analyses_used_today": {
+            "type": "integer",
+            "title": "Url Analyses Used Today"
+          },
+          "url_analyses_limit_per_day": {
+            "type": "integer",
+            "title": "Url Analyses Limit Per Day"
+          },
+          "upload_analyses_used_today": {
+            "type": "integer",
+            "title": "Upload Analyses Used Today"
+          },
+          "upload_analyses_limit_per_day": {
+            "type": "integer",
+            "title": "Upload Analyses Limit Per Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url_analyses_used_today",
+          "url_analyses_limit_per_day",
+          "upload_analyses_used_today",
+          "upload_analyses_limit_per_day"
+        ],
+        "title": "InspirationQuotaResponse"
+      },
+      "InspirationSourceResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          },
+          "source_type": {
+            "type": "string",
+            "title": "Source Type"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "author_or_publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Or Publisher"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "extraction_status": {
+            "type": "string",
+            "title": "Extraction Status"
+          },
+          "extraction_mode": {
+            "type": "string",
+            "title": "Extraction Mode"
+          },
+          "extracted_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extracted Summary"
+          },
+          "uncertainty_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uncertainty Notes"
+          },
+          "model_identifier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Identifier"
+          },
+          "prompt_tokens": {
+            "type": "integer",
+            "title": "Prompt Tokens",
+            "default": 0
+          },
+          "completion_tokens": {
+            "type": "integer",
+            "title": "Completion Tokens",
+            "default": 0
+          },
+          "estimated_cost_usd": {
+            "type": "number",
+            "title": "Estimated Cost Usd",
+            "default": 0.0
+          },
+          "cache_hit": {
+            "type": "boolean",
+            "title": "Cache Hit",
+            "default": false
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/InspirationFindingResponse"
+            },
+            "type": "array",
+            "title": "Findings"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "source_type",
+          "extraction_status",
+          "extraction_mode",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "InspirationSourceResponse"
       },
       "ItineraryDayCreateRequest": {
         "properties": {
@@ -4366,6 +5383,101 @@
         },
         "type": "object",
         "title": "TripUpdateRequest"
+      },
+      "UpdateInspirationFindingRequest": {
+        "properties": {
+          "approval_status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "saved_for_later",
+              "rejected"
+            ],
+            "title": "Approval Status"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 36
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approval_status"
+        ],
+        "title": "UpdateInspirationFindingRequest"
+      },
+      "UploadInspirationMediaRequest": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Filename"
+          },
+          "mime_type": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 3,
+            "title": "Mime Type"
+          },
+          "base64_data": {
+            "type": "string",
+            "minLength": 4,
+            "title": "Base64 Data"
+          },
+          "user_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Notes"
+          },
+          "trip_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 36
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Id"
+          },
+          "city_hint": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City Hint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename",
+          "mime_type",
+          "base64_data"
+        ],
+        "title": "UploadInspirationMediaRequest"
       },
       "UserPreferenceResponse": {
         "properties": {

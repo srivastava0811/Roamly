@@ -15,6 +15,15 @@ import {
   CuratedDestinationSummary,
   CuratedDestinationDetail,
   SavedDestinationStatus,
+  InspirationSource,
+  InspirationFinding,
+  InspirationQuota,
+  InspirationApprovalStatus,
+  AnalyzeInspirationUrlRequest,
+  UploadInspirationMediaRequest,
+  ApplyFindingToTripResponse,
+  BatchApplyFindingsRequest,
+  BatchApplyFindingsResponse,
 } from '@roamly/shared-types';
 import { ApiClientError, NetworkError, UnauthorizedError } from './errors';
 
@@ -346,6 +355,100 @@ export class RoamlyApiClient {
   public async unsaveDestination(slug: string): Promise<ApiResponseEnvelope<SavedDestinationStatus>> {
     return this.request<ApiResponseEnvelope<SavedDestinationStatus>>(
       `/api/v1/explore/saved/${encodeURIComponent(slug)}`,
+      {
+        method: 'DELETE',
+      }
+    );
+  }
+
+  // -----------------------------------------------------------
+  // AI Inspiration Analysis & Approval Queue
+  // -----------------------------------------------------------
+
+  public async getInspirationQuota(): Promise<ApiResponseEnvelope<InspirationQuota>> {
+    return this.request<ApiResponseEnvelope<InspirationQuota>>('/api/v1/inspirations/quota');
+  }
+
+  public async getInspirations(params?: {
+    trip_id?: string;
+    approval_status?: InspirationApprovalStatus;
+  }): Promise<ApiResponseEnvelope<InspirationSource[]>> {
+    const query = new URLSearchParams();
+    if (params?.trip_id) query.set('trip_id', params.trip_id);
+    if (params?.approval_status) query.set('approval_status', params.approval_status);
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return this.request<ApiResponseEnvelope<InspirationSource[]>>(`/api/v1/inspirations${suffix}`);
+  }
+
+  public async analyzeInspirationUrl(
+    data: AnalyzeInspirationUrlRequest
+  ): Promise<ApiResponseEnvelope<InspirationSource>> {
+    return this.request<ApiResponseEnvelope<InspirationSource>>('/api/v1/inspirations/analyze', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  public async uploadInspirationMedia(
+    data: UploadInspirationMediaRequest
+  ): Promise<ApiResponseEnvelope<InspirationSource>> {
+    return this.request<ApiResponseEnvelope<InspirationSource>>('/api/v1/inspirations/upload', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  public async updateInspirationFindingStatus(
+    findingId: string,
+    approvalStatus: InspirationApprovalStatus,
+    tripId?: string
+  ): Promise<ApiResponseEnvelope<InspirationFinding>> {
+    return this.request<ApiResponseEnvelope<InspirationFinding>>(
+      `/api/v1/inspirations/findings/${encodeURIComponent(findingId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          approval_status: approvalStatus,
+          ...(tripId ? { trip_id: tripId } : {}),
+        }),
+      }
+    );
+  }
+
+  public async applyFindingToTrip(
+    findingId: string,
+    tripId: string,
+    dayNumber?: number
+  ): Promise<ApiResponseEnvelope<ApplyFindingToTripResponse>> {
+    return this.request<ApiResponseEnvelope<ApplyFindingToTripResponse>>(
+      `/api/v1/inspirations/findings/${encodeURIComponent(findingId)}/apply-to-trip`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          trip_id: tripId,
+          ...(dayNumber !== undefined ? { day_number: dayNumber } : {}),
+        }),
+      }
+    );
+  }
+
+  public async applyFindingsBatch(
+    data: BatchApplyFindingsRequest
+  ): Promise<ApiResponseEnvelope<BatchApplyFindingsResponse>> {
+    return this.request<ApiResponseEnvelope<BatchApplyFindingsResponse>>(
+      '/api/v1/inspirations/apply-batch',
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }
+    );
+  }
+
+  public async deleteInspirationSource(
+    sourceId: string
+  ): Promise<ApiResponseEnvelope<MutationResult>> {
+    return this.request<ApiResponseEnvelope<MutationResult>>(
+      `/api/v1/inspirations/${encodeURIComponent(sourceId)}`,
       {
         method: 'DELETE',
       }

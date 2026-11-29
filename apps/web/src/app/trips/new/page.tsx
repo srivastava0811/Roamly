@@ -7,6 +7,7 @@ import { User as RoamlyUser } from '@roamly/shared-types';
 import { supabase } from '@/lib/supabase';
 import { apiClient } from '@/lib/api';
 import { CreateTripWizard } from '@/components/trips/create-trip-wizard';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft } from 'lucide-react';
 
 function NewTripWizardContent() {
@@ -52,27 +53,29 @@ function NewTripWizardContent() {
 
   if (!ready) {
     return (
-      <div className="container mx-auto px-4 sm:px-6 py-12 text-sm text-neutral-500">
-        Preparing trip creation wizard...
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+        <Skeleton className="h-8 w-52 rounded-lg" />
+        <Skeleton className="h-[520px] w-full rounded-2xl" />
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 max-w-5xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-500 hover:text-emerald-700 mb-2"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Dashboard
-          </Link>
-          <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
-            Create a New Trip
-          </h1>
-        </div>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+      <div className="space-y-1.5">
+        <Link
+          href="/trips"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C616B] hover:text-[#16181D] transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back to My Trips
+        </Link>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#16181D] tracking-tight">
+          Plan a New Trip
+        </h1>
+        <p className="text-sm text-[#5C616B]">
+          Shape your destination, dates, party, and optional inspiration videos into a living workspace.
+        </p>
       </div>
 
       <CreateTripWizard
@@ -81,7 +84,7 @@ function NewTripWizardContent() {
         initialCountry={initialCountry}
         initialDays={initialDays}
         initialBudgetUsd={initialBudgetUsd}
-        onCancel={() => router.push('/dashboard')}
+        onCancel={() => router.push('/trips')}
       />
     </div>
   );
@@ -91,8 +94,8 @@ export default function NewTripPage() {
   return (
     <Suspense
       fallback={
-        <div className="container mx-auto px-4 sm:px-6 py-12 text-sm text-neutral-500">
-          Loading trip wizard...
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <Skeleton className="h-[520px] w-full rounded-2xl" />
         </div>
       }
     >

@@ -33,6 +33,7 @@ class ItineraryPlannerAgent(BaseAgent):
         weather = state.get("weather_summary", [])
         preferences = state.get("preferences", {})
         discovered_places = state.get("discovered_places", [])
+        approved_inspirations = state.get("approved_inspirations", [])
 
         dietary = preferences.get("dietary_preferences", [])
         accessibility = preferences.get("accessibility_needs", [])
@@ -44,6 +45,11 @@ class ItineraryPlannerAgent(BaseAgent):
             else "- Children: None (adults only)"
         )
         origin_line = f"- Departure City: {origin_city}\n" if origin_city else ""
+        inspirations_line = (
+            f"- User-Approved Inspiration Spots (MUST be included as ADDITIONS alongside full daily sightseeing, food stops, and rest breaks): {approved_inspirations}\n"
+            if approved_inspirations
+            else ""
+        )
 
         return f"""You are an expert travel itinerary planner for Roamly.
 Create a realistic, geographically logical day-by-day travel itinerary for:
@@ -56,13 +62,19 @@ Create a realistic, geographically logical day-by-day travel itinerary for:
 - Accessibility Needs: {accessibility}
 - Total Budget: {budget} {currency}
 - Traveler Preferences: {preferences}
-- Discovered Real Landmarks/POIs: {discovered_places}
+{inspirations_line}- Discovered Real Landmarks/POIs: {discovered_places}
 - Weather Forecast: {weather}
 
 Instructions:
 - Use real named landmarks, museums, neighborhoods, and dining spots in {city} (including discovered POIs where relevant).
+- When User-Approved Inspiration Spots are provided, treat them as ADDITIONS woven naturally into the trip — NEVER generate an itinerary containing only the inspiration/video locations.
+- Schedule 4 to 5 chronologically ordered activities per day (or 4 to 6 on days carrying extra user-approved additions) that ALWAYS include:
+  1. Local sightseeing or cultural highlights in {city},
+  2. At least one food/dining stop (`category: "dining"`, e.g. local lunch, market, or dinner respecting dietary requirements),
+  3. At least one rest/pacing break (`category: "relaxation"`, e.g. neighborhood café pause, park stroll, or downtime matching pace `{pace}`), and
+  4. The user-approved inspiration locations distributed sensibly across days.
 - Tailor activities and pacing for children ages when children are present, respect dietary restrictions for dining slots, and respect accessibility needs.
-- Ensure each day has a distinct theme and 3 unique, varied activities without repeating venues across days.
+- Ensure each day has a distinct theme without repeating venues across days.
 - Keep each activity description concise (1 sentence).
 - Adapt outdoor/indoor suggestions to the weather forecast when live data is present.
 

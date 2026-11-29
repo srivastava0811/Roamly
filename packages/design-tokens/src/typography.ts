@@ -1,7 +1,8 @@
 export const typography = {
   fontFamilies: {
-    sans: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    heading: 'Plus Jakarta Sans, Inter, -apple-system, BlinkMacSystemFont, sans-serif',
+    sans: '"Plus Jakarta Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    heading: 'Fraunces, "Plus Jakarta Sans", Georgia, serif',
+    display: 'Fraunces, Georgia, serif',
     mono: 'JetBrains Mono, Menlo, Monaco, Consolas, monospace',
   },
   fontSizes: {

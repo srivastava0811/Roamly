@@ -1,30 +1,41 @@
 export const colors = {
-  // Brand palette
+  // Brand palette (Botanical Forest)
   brand: {
-    50: '#F0FDF4',
-    100: '#DCFCE7',
-    200: '#BBF7D0',
-    300: '#86EFAC',
-    400: '#4ADE80',
-    500: '#22C55E', // Primary Roamly Emerald
-    600: '#16A34A',
-    700: '#15803D',
-    800: '#166534',
-    900: '#14532D',
-    950: '#052E16',
+    50: '#EAF5F0',
+    100: '#D1EBDF',
+    200: '#A4D7C0',
+    300: '#6EBE9C',
+    400: '#3D9F78',
+    500: '#147A58',
+    600: '#0F5C43', // Primary Roamly Botanical Forest
+    700: '#0B4633',
+    800: '#083527',
+    900: '#06261C',
+    950: '#031711',
   },
-  // Accent palette (warm adventure ochre/amber)
+  // Accent palette (Sunlit Terracotta / Ochre)
   accent: {
-    50: '#FFFBEB',
-    100: '#FEF3C7',
-    200: '#FDE68A',
-    300: '#FCD34D',
-    400: '#FBBF24',
-    500: '#F59E0B',
-    600: '#D97706',
-    700: '#B45309',
-    800: '#92400E',
-    900: '#78350F',
+    50: '#FBF1EB',
+    100: '#F6DFD2',
+    200: '#EDC0A7',
+    300: '#E29C76',
+    400: '#D58053',
+    500: '#C86D3B',
+    600: '#B0572A',
+    700: '#8F421F',
+    800: '#72351B',
+    900: '#5C2C18',
+  },
+  // Warm editorial canvas & hairline tokens
+  canvas: {
+    bg: '#FAF8F5',
+    paper: '#FFFFFF',
+    sand: '#F3EFE9',
+    hairline: '#E8E4DD',
+    ink: '#16181D',
+    mutedInk: '#5C616B',
+    terracotta: '#C86D3B',
+    terracottaSoft: '#FBF1EB',
   },
   // Neutrals / Slate
   neutral: {

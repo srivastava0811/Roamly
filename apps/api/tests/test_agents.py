@@ -57,16 +57,18 @@ async def test_generate_trip_plan_end_to_end(client: AsyncClient, auth_headers: 
     assert len(plan_data["itinerary_days"]) == 3
     assert len(plan_data["packing_list"]) >= 1
 
-    # Verify day dates and persisted activities
+    # Verify day dates and persisted activities (morning + dining + afternoon + café/rest break)
     for idx, day in enumerate(plan_data["itinerary_days"]):
         assert day["day_number"] == idx + 1
         assert day["date"] == (start + timedelta(days=idx)).isoformat()
-        assert len(day["activities"]) == 3
-        assert day["daily_estimated_cost"]["amount"] == 90.0  # 25 + 35 + 30 per day
+        assert len(day["activities"]) == 4
+        assert any(a["category"] == "dining" for a in day["activities"])
+        assert any(a["category"] == "relaxation" for a in day["activities"])
+        assert day["daily_estimated_cost"]["amount"] == 102.0  # 25 + 35 + 30 + 12 per day
 
-    # Verify deterministic budget breakdown reflects 3 days * 90 = 270.0
+    # Verify deterministic budget breakdown reflects 3 days * 102 = 306.0
     budget = plan_data["budget_breakdown"]
-    assert budget["total_estimated_cost"]["amount"] == 270.0
+    assert budget["total_estimated_cost"]["amount"] == 306.0
     assert budget["deterministic_checksum"]
 
     # Verify trip status transitioned to "planned"

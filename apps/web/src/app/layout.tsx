@@ -1,13 +1,24 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
-import { SystemStatus } from '@/components/system-status';
-import { AuthNav } from '@/components/auth-nav';
-import { Compass } from 'lucide-react';
+import { AppShell } from '@/components/layout/app-shell';
+
+const fraunces = Fraunces({
+  subsets: ['latin'],
+  variable: '--font-display',
+  display: 'swap',
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  variable: '--font-sans',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
-  title: 'Roamly | AI-Powered Travel Operating System',
-  description: 'Budget-first destination discovery, agentic itinerary planning, and seamless group coordination.',
+  title: 'Roamly | Thoughtful Travel Planning, Tailored to You',
+  description:
+    'Discover destinations matched to your pace and budget, turn travel inspiration into real stops, and plan realistic daily itineraries.',
 };
 
 export default function RootLayout({
@@ -16,48 +27,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen flex flex-col bg-neutral-50 text-neutral-900 antialiased">
-        <header className="sticky top-0 z-50 w-full border-b border-neutral-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
-          <div className="container mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-            <div className="flex items-center gap-6">
-              <Link href="/" className="flex items-center gap-2 font-bold text-xl tracking-tight text-neutral-900">
-                <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-sm">
-                  <Compass className="w-5 h-5" />
-                </div>
-                <span>Roamly</span>
-              </Link>
-              <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-neutral-600">
-                <Link href="/" className="hover:text-emerald-600 transition-colors">
-                  Overview
-                </Link>
-                <Link href="/dashboard" className="hover:text-emerald-600 transition-colors">
-                  Dashboard
-                </Link>
-                <Link href="/explore" className="hover:text-emerald-600 transition-colors">
-                  Explore
-                </Link>
-              </nav>
-            </div>
-            <div className="flex items-center gap-3">
-              <SystemStatus />
-              <AuthNav />
-            </div>
-          </div>
-        </header>
-
-        <main className="flex-1">{children}</main>
-
-        <footer className="border-t border-neutral-200 bg-white py-6">
-          <div className="container mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between text-xs text-neutral-500 gap-2">
-            <div>© 2026 Roamly Operating System. Milestone target: December 15, 2026.</div>
-            <div className="flex items-center gap-4">
-              <span>Next.js App Router</span>
-              <span>FastAPI Gateway</span>
-              <span>Supabase</span>
-            </div>
-          </div>
-        </footer>
+    <html lang="en" className={`${plusJakartaSans.variable} ${fraunces.variable}`}>
+      <body className="min-h-screen antialiased bg-[#FAF8F5] text-[#16181D]">
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

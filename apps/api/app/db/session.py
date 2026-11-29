@@ -15,6 +15,8 @@ engine = create_async_engine(
     settings.database_url,
     echo=(settings.roamly_env == "development"),
     future=True,
+    pool_pre_ping=True,
+    pool_recycle=300,
     connect_args=engine_connect_args,
 )
 

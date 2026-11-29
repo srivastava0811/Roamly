@@ -18,6 +18,14 @@ export interface Activity {
   orderIndex: number;
   isUserApproved?: boolean;
   provenance: ProvenanceMetadata;
+  provenanceMetadata?: {
+    source?: string;
+    sourceType?: string;
+    sourceTitle?: string;
+    findingId?: string;
+    sourceEvidence?: string;
+    geoVerified?: boolean;
+  };
 }
 
 export interface AccommodationOption {

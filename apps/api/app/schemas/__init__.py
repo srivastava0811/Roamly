@@ -41,6 +41,18 @@ from .explore import (
     SaveDestinationRequest,
     SavedDestinationStatusSchema,
 )
+from .inspiration import (
+    AnalyzeInspirationUrlRequest,
+    UploadInspirationMediaRequest,
+    UpdateInspirationFindingRequest,
+    ApplyFindingToTripRequest,
+    BatchApplyFindingsRequest,
+    InspirationFindingResponse,
+    InspirationSourceResponse,
+    InspirationQuotaResponse,
+    ApplyFindingToTripResponse,
+    BatchApplyFindingsResponse,
+)
 
 __all__ = [
     "ApiResponseEnvelope",
@@ -75,4 +87,14 @@ __all__ = [
     "CuratedDestinationDetailSchema",
     "SaveDestinationRequest",
     "SavedDestinationStatusSchema",
+    "AnalyzeInspirationUrlRequest",
+    "UploadInspirationMediaRequest",
+    "UpdateInspirationFindingRequest",
+    "ApplyFindingToTripRequest",
+    "BatchApplyFindingsRequest",
+    "InspirationFindingResponse",
+    "InspirationSourceResponse",
+    "InspirationQuotaResponse",
+    "ApplyFindingToTripResponse",
+    "BatchApplyFindingsResponse",
 ]

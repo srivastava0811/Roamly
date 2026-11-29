@@ -8,6 +8,7 @@ from app.models.itinerary import (
 )
 from app.models.agent import AgentRun, AgentEvent
 from app.models.explore import CuratedDestination, SavedDestination
+from app.models.inspiration import InspirationSource, InspirationFinding
 
 __all__ = [
     "User",
@@ -23,4 +24,6 @@ __all__ = [
     "AgentEvent",
     "CuratedDestination",
     "SavedDestination",
+    "InspirationSource",
+    "InspirationFinding",
 ]

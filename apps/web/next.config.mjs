@@ -6,6 +6,22 @@ const nextConfig = {
     '@roamly/shared-types',
     '@roamly/shared-utils',
   ],
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'upload.wikimedia.org',
+      },
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'i.ytimg.com',
+      },
+    ],
+  },
 };
 
 export default nextConfig;
