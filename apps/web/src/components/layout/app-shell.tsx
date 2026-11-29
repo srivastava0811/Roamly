@@ -7,6 +7,7 @@ import { User } from '@supabase/supabase-js';
 import { RoamlyApiClient } from '@roamly/api-client';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
+import { ThemeSegmentedControl, ThemeToggle } from '@/components/theme/theme-toggle';
 import { cn } from '@/lib/utils';
 import {
   Bookmark,
@@ -133,7 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#16181D]">
+    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#16181D] dark:bg-[#0E1114] dark:text-[#F3EFE9]">
       {/* Sticky Top Glass Navigation */}
       <header className="sticky top-0 z-40 w-full border-b glass-nav">
         <div className="container mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -190,6 +191,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <ThemeToggle />
             {authReady && user ? (
               <>
                 {!isAuthMinimalPage && (
@@ -218,7 +220,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {menuOpen && (
                     <div
                       role="menu"
-                      className="absolute right-0 mt-2 w-60 rounded-2xl glass-float border border-[#E8E4DD] shadow-xl py-2 z-50"
+                      className="absolute right-0 mt-2 w-64 rounded-2xl glass-float border border-[#E8E4DD] shadow-xl py-2 z-50"
                     >
                       <div className="px-4 py-2 border-b border-[#E8E4DD]">
                         <div className="text-xs font-semibold text-[#16181D] truncate">
@@ -244,6 +246,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           <Settings className="w-3.5 h-3.5 text-[#5C616B]" />
                           Account &amp; Settings
                         </Link>
+                      </div>
+
+                      <div className="border-t border-[#E8E4DD] px-4 py-2.5 space-y-1.5">
+                        <div className="text-[11px] font-medium text-[#5C616B]">Appearance</div>
+                        <ThemeSegmentedControl />
                       </div>
 
                       <div className="border-t border-[#E8E4DD] pt-1 mt-1">

@@ -68,11 +68,11 @@ export const colors = {
     mutedText: '#64748B',
   },
   dark: {
-    background: '#0B0F19',
-    foreground: '#F8FAFC',
-    surface: '#111827',
-    surfaceRaised: '#1E293B',
-    border: '#334155',
-    mutedText: '#94A3B8',
+    background: '#0E1114',
+    foreground: '#F3EFE9',
+    surface: '#181C21',
+    surfaceRaised: '#232932',
+    border: '#2A303A',
+    mutedText: '#A3ABB8',
   },
 } as const;

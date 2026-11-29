@@ -11,10 +11,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/empty-state';
-import { Eye, EyeOff, KeyRound, LogOut, Mail, SlidersHorizontal, UserCheck } from 'lucide-react';
+import { ThemeSegmentedControl } from '@/components/theme/theme-toggle';
+import { useTheme } from '@/components/theme/theme-provider';
+import { Eye, EyeOff, KeyRound, LogOut, Mail, Palette, SlidersHorizontal, UserCheck } from 'lucide-react';
 
 export default function SettingsPage() {
   const router = useRouter();
+  const { theme, resolvedTheme } = useTheme();
   const [profile, setProfile] = useState<RoamlyUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -196,6 +199,27 @@ export default function SettingsPage() {
                   No custom travel preferences saved yet. Customize your style anytime.
                 </p>
               )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Palette className="w-4 h-4 text-[#0F5C43]" />
+                Appearance
+              </CardTitle>
+              <CardDescription>
+                Choose Light, Dark, or follow your device&apos;s system setting.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="max-w-sm">
+                <ThemeSegmentedControl />
+              </div>
+              <p className="text-xs text-[#5C616B]">
+                Active mode: <span className="font-medium text-[#16181D] capitalize">{theme}</span>
+                {theme === 'system' ? ` (currently ${resolvedTheme})` : ''}
+              </p>
             </CardContent>
           </Card>
 

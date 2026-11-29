@@ -43,63 +43,63 @@ function getCategoryVisualConfig(category?: string): CategoryVisualConfig {
   const cat = (category || '').toLowerCase();
   if (cat.includes('dining') || cat.includes('food') || cat.includes('restaurant')) {
     return {
-      bg: 'from-[#FBF1EB] to-[#F4E1D4]',
-      accent: 'text-[#8F421F]',
+      bg: 'from-[#FBF1EB] to-[#F4E1D4] dark:from-[#2B1E17] dark:to-[#211712]',
+      accent: 'text-[#8F421F] dark:text-[#F4AE86]',
       label: 'Local Dining',
       Icon: Utensils,
     };
   }
   if (cat.includes('culture') || cat.includes('museum') || cat.includes('landmark')) {
     return {
-      bg: 'from-[#EAF5F0] to-[#D7ECE2]',
-      accent: 'text-[#0B4633]',
+      bg: 'from-[#EAF5F0] to-[#D7ECE2] dark:from-[#162922] dark:to-[#11201B]',
+      accent: 'text-[#0B4633] dark:text-[#7CE2BC]',
       label: 'Culture & Heritage',
       Icon: Landmark,
     };
   }
   if (cat.includes('outdoor') || cat.includes('park') || cat.includes('nature') || cat.includes('beach')) {
     return {
-      bg: 'from-[#EAF5F0] to-[#DCEBE5]',
-      accent: 'text-[#0F5C43]',
+      bg: 'from-[#EAF5F0] to-[#DCEBE5] dark:from-[#162922] dark:to-[#11201B]',
+      accent: 'text-[#0F5C43] dark:text-[#5ED3A8]',
       label: 'Outdoors & Scenic',
       Icon: Trees,
     };
   }
   if (cat.includes('relax') || cat.includes('cafe') || cat.includes('spa')) {
     return {
-      bg: 'from-[#F5EFE8] to-[#EBE1D5]',
-      accent: 'text-[#72351B]',
+      bg: 'from-[#F5EFE8] to-[#EBE1D5] dark:from-[#2B1E17] dark:to-[#211712]',
+      accent: 'text-[#72351B] dark:text-[#F4AE86]',
       label: 'Rest & Café',
       Icon: Sparkles,
     };
   }
   if (cat.includes('shop')) {
     return {
-      bg: 'from-[#F3EFE9] to-[#E6DFD3]',
-      accent: 'text-[#5C616B]',
+      bg: 'from-[#F3EFE9] to-[#E6DFD3] dark:from-[#1C2128] dark:to-[#151920]',
+      accent: 'text-[#5C616B] dark:text-[#CBD2DC]',
       label: 'Markets & Shops',
       Icon: ShoppingBag,
     };
   }
   if (cat.includes('lodging') || cat.includes('hotel')) {
     return {
-      bg: 'from-[#EEF1F5] to-[#E1E6EE]',
-      accent: 'text-[#334155]',
+      bg: 'from-[#EEF1F5] to-[#E1E6EE] dark:from-[#1C2128] dark:to-[#151920]',
+      accent: 'text-[#334155] dark:text-[#CBD2DC]',
       label: 'Stay',
       Icon: Bed,
     };
   }
   if (cat.includes('transport') || cat.includes('transit')) {
     return {
-      bg: 'from-[#EEF2F6] to-[#DFEAEE]',
-      accent: 'text-[#0F5C43]',
+      bg: 'from-[#EEF2F6] to-[#DFEAEE] dark:from-[#162922] dark:to-[#11201B]',
+      accent: 'text-[#0F5C43] dark:text-[#5ED3A8]',
       label: 'Transit',
       Icon: Train,
     };
   }
   return {
-    bg: 'from-[#F3EFE9] to-[#E7E1D7]',
-    accent: 'text-[#0F5C43]',
+    bg: 'from-[#F3EFE9] to-[#E7E1D7] dark:from-[#162922] dark:to-[#11201B]',
+    accent: 'text-[#0F5C43] dark:text-[#5ED3A8]',
     label: 'Sightseeing',
     Icon: Compass,
   };
@@ -222,7 +222,7 @@ export function LocationImage({
             catVisual.bg
           )}
         >
-          <div className="h-9 w-9 rounded-xl bg-white/75 border border-white/60 flex items-center justify-center shadow-xs">
+          <div className="h-9 w-9 rounded-xl bg-white/75 dark:bg-white/10 border border-white/60 dark:border-white/15 flex items-center justify-center shadow-xs">
             <Icon className={cn('w-4 h-4', catVisual.accent)} />
           </div>
           <span className={cn('text-[10px] font-medium tracking-wide', catVisual.accent)}>

@@ -226,7 +226,7 @@ export function TripMapPanel({
         <iframe
           title={`${destinationName} interactive route map`}
           src={mapConfig.embedUrl}
-          className="w-full h-full border-0"
+          className="w-full h-full border-0 dark:brightness-[0.86] dark:contrast-[1.05]"
           loading="lazy"
           referrerPolicy="no-referrer-when-downgrade"
         />
