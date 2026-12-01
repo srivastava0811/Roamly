@@ -54,6 +54,12 @@ class Trip(Base, TimestampMixin):
     creator: Mapped["User"] = relationship("User", back_populates="trips")
     destination: Mapped["Destination"] = relationship("Destination")
     itinerary_days: Mapped[List["ItineraryDay"]] = relationship("ItineraryDay", back_populates="trip", cascade="all, delete-orphan")
+    accommodation_options: Mapped[List["AccommodationOption"]] = relationship(
+        "AccommodationOption", cascade="all, delete-orphan"
+    )
+    transportation_options: Mapped[List["TransportationOption"]] = relationship(
+        "TransportationOption", cascade="all, delete-orphan"
+    )
     revisions: Mapped[List["TripRevision"]] = relationship("TripRevision", back_populates="trip", cascade="all, delete-orphan")
 
 

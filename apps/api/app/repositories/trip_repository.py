@@ -18,6 +18,8 @@ class TripRepository(BaseRepository[Trip]):
             .options(
                 selectinload(Trip.destination),
                 selectinload(Trip.itinerary_days).selectinload(ItineraryDay.activities),
+                selectinload(Trip.accommodation_options),
+                selectinload(Trip.transportation_options),
                 selectinload(Trip.revisions),
             )
         )

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { User } from '@supabase/supabase-js';
@@ -36,59 +36,67 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
+  const loadedUserIdRef = useRef<string | null>(null);
 
-  const loadDashboardData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [profileRes, tripsRes, savedRes, exploreRes] = await Promise.all([
-        apiClient.getMe(),
-        apiClient.getTrips(),
-        apiClient.getSavedDestinations().catch(() => ({ data: [] as CuratedDestinationSummary[] })),
-        apiClient
-          .getExploreDestinations({ match_my_preferences: true })
-          .catch(() => ({ data: [] as CuratedDestinationSummary[] })),
-      ]);
-
-      if (!profileRes.data.onboardingCompleted) {
-        router.replace('/onboarding');
-        return;
+  const loadDashboardData = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!options?.silent) {
+        setLoading(true);
       }
+      setError(null);
+      try {
+        const [profileRes, tripsRes, savedRes, exploreRes] = await Promise.all([
+          apiClient.getMe(),
+          apiClient.getTrips(),
+          apiClient.getSavedDestinations().catch(() => ({ data: [] as CuratedDestinationSummary[] })),
+          apiClient
+            .getExploreDestinations({ match_my_preferences: true })
+            .catch(() => ({ data: [] as CuratedDestinationSummary[] })),
+        ]);
 
-      setUserProfile(profileRes.data);
-      setTrips(tripsRes.data);
-      setSavedDestinations(savedRes.data);
-      setRecommended(exploreRes.data.slice(0, 4));
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to load your travel home.');
-    } finally {
-      setLoading(false);
-    }
-  }, [router]);
+        if (!profileRes.data.onboardingCompleted) {
+          router.replace('/onboarding');
+          return;
+        }
+
+        setUserProfile(profileRes.data);
+        setTrips(tripsRes.data);
+        setSavedDestinations(savedRes.data);
+        setRecommended(exploreRes.data.slice(0, 4));
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Unable to load your travel home.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [router]
+  );
 
   useEffect(() => {
     let active = true;
 
-    supabase.auth.getSession().then(({ data }) => {
+    const syncAuthAndDashboard = (nextUser: User | null) => {
       if (!active) return;
-      const currentUser = data.session?.user ?? null;
-      setUser(currentUser);
+      setUser((prev) => (prev?.id === nextUser?.id ? prev : nextUser));
       setAuthReady(true);
-      if (currentUser) {
-        void loadDashboardData();
+
+      if (nextUser) {
+        if (loadedUserIdRef.current !== nextUser.id) {
+          loadedUserIdRef.current = nextUser.id;
+          void loadDashboardData();
+        }
       } else {
+        loadedUserIdRef.current = null;
         setLoading(false);
       }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      syncAuthAndDashboard(data.session?.user ?? null);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      const nextUser = session?.user ?? null;
-      setUser(nextUser);
-      setAuthReady(true);
-      if (nextUser) {
-        void loadDashboardData();
-      }
+      syncAuthAndDashboard(session?.user ?? null);
     });
 
     return () => {
@@ -181,7 +189,7 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      {error && <ErrorState message={error} onRetry={loadDashboardData} />}
+      {error && <ErrorState message={error} onRetry={() => void loadDashboardData()} />}
 
       {loading ? (
         <div className="space-y-8">

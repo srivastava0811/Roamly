@@ -18,12 +18,32 @@ import { Input, Select } from '@/components/ui/input';
 import {
   ArrowLeft,
   ArrowRight,
+  Bus,
   Calendar,
+  Car,
   Check,
+  Compass,
+  Plane,
   PlaneTakeoff,
   Search,
   Sparkles,
+  Train,
 } from 'lucide-react';
+
+type ArrivalTravelMode = 'flight' | 'drive' | 'train' | 'bus' | 'auto';
+
+const ARRIVAL_TRAVEL_MODES: {
+  id: ArrivalTravelMode;
+  label: string;
+  desc: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'flight', label: 'Flying', desc: 'Round-trip flights', Icon: Plane },
+  { id: 'drive', label: 'Driving', desc: 'Road trip route & stops', Icon: Car },
+  { id: 'train', label: 'Train / Rail', desc: 'High-speed or regional rail', Icon: Train },
+  { id: 'bus', label: 'Bus / Coach', desc: 'Intercity express coach', Icon: Bus },
+  { id: 'auto', label: 'Flexible', desc: 'Let Roamly suggest best fit', Icon: Compass },
+];
 
 interface CreateTripWizardProps {
   userProfile?: RoamlyUser | null;
@@ -226,6 +246,7 @@ export function CreateTripWizard({
   const [childrenAges, setChildrenAges] = useState<number[]>([]);
   const [selectedBudget, setSelectedBudget] = useState(closestBudget);
   const [currency, setCurrency] = useState<string>(userProfile?.preferredCurrency || 'USD');
+  const [arrivalTravelMode, setArrivalTravelMode] = useState<ArrivalTravelMode>('flight');
 
   const [selectedFocusTags, setSelectedFocusTags] = useState<string[]>(
     userProfile?.preferences?.interests?.slice(0, 3) || [
@@ -334,6 +355,7 @@ export function CreateTripWizard({
           transportation_preferences: selectedTransportPrefs,
           accommodation_preferences: selectedStayPrefs,
           pace: userProfile?.preferences?.travelPace || 'balanced',
+          arrival_travel_mode: arrivalTravelMode,
         },
         currency,
         total_budget: selectedBudget.amountUSD,
@@ -472,6 +494,46 @@ export function CreateTripWizard({
                         placeholder="Origin country (e.g. United States)"
                       />
                     </div>
+                  )}
+                </div>
+
+                {/* Initial Arrival Travel Mode */}
+                <div className="space-y-2.5">
+                  <label className="text-sm font-semibold text-[#16181D]">
+                    How are you getting there?
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    {ARRIVAL_TRAVEL_MODES.map((opt) => {
+                      const ModeIcon = opt.Icon;
+                      const active = arrivalTravelMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setArrivalTravelMode(opt.id)}
+                          className={`rounded-xl border p-3 text-left transition-all ${
+                            active
+                              ? 'border-[#0F5C43] bg-[#EAF5F0] text-[#0B4633]'
+                              : 'border-[#E8E4DD] bg-white hover:border-[#CFC7BA]'
+                          }`}
+                        >
+                          <ModeIcon
+                            className={`w-4 h-4 mb-1.5 ${
+                              active ? 'text-[#0F5C43]' : 'text-[#5C616B]'
+                            }`}
+                          />
+                          <div className="text-xs font-semibold text-[#16181D]">{opt.label}</div>
+                          <div className="text-[11px] text-[#5C616B] mt-0.5 leading-tight">
+                            {opt.desc}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {arrivalTravelMode === 'drive' && !resolvedOriginCity && (
+                    <p className="text-xs text-[#8F421F] bg-[#FFF9F2] border border-[#F3D8B8] rounded-xl px-3.5 py-2">
+                      Select or enter your departure city above so Roamly can map your driving route.
+                    </p>
                   )}
                 </div>
 
@@ -928,12 +990,20 @@ export function CreateTripWizard({
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                       <div className="rounded-xl bg-[#FAF8F5] border border-[#E8E4DD] p-3">
                         <span className="text-[#7A7E87]">Travelers</span>
                         <div className="font-semibold text-[#16181D] mt-0.5">
                           {selectedParty} {selectedParty === 1 ? 'person' : 'people'}
                           {childrenCount > 0 ? ` (${childrenCount} kids)` : ''}
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-[#FAF8F5] border border-[#E8E4DD] p-3">
+                        <span className="text-[#7A7E87]">Getting There</span>
+                        <div className="font-semibold text-[#16181D] mt-0.5">
+                          {ARRIVAL_TRAVEL_MODES.find((m) => m.id === arrivalTravelMode)?.label ||
+                            'Flight'}
+                          {resolvedOriginCity ? ` from ${resolvedOriginCity}` : ''}
                         </div>
                       </div>
                       <div className="rounded-xl bg-[#FAF8F5] border border-[#E8E4DD] p-3">

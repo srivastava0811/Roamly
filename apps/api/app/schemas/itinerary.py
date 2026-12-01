@@ -1,6 +1,7 @@
 from typing import Optional, List, Dict, Any
 from datetime import date, datetime
 from pydantic import BaseModel, Field, field_validator
+from app.schemas.budget import BudgetBreakdownSchema
 from app.schemas.common import CoordinatesSchema, MoneySchema
 
 
@@ -85,3 +86,52 @@ class ItineraryDayResponse(BaseModel):
     daily_estimated_cost: Optional[MoneySchema] = None
     created_at: datetime
     updated_at: datetime
+
+
+class AccommodationOptionResponse(BaseModel):
+    id: str
+    trip_id: str
+    name: str
+    type: str
+    check_in_date: date
+    check_out_date: date
+    address: str
+    coordinates: CoordinatesSchema
+    price_per_night: MoneySchema
+    total_price: MoneySchema
+    selected: bool
+    rating: Optional[float] = None
+    amenities: List[str] = Field(default_factory=list)
+    booking_url: Optional[str] = None
+    provenance_metadata: Dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+    updated_at: datetime
+
+
+class TransportationOptionResponse(BaseModel):
+    id: str
+    trip_id: str
+    mode: str
+    departure_time: str
+    arrival_time: str
+    origin_name: str
+    destination_name: str
+    carrier_or_provider: Optional[str] = None
+    estimated_cost: MoneySchema
+    selected: bool
+    booking_url: Optional[str] = None
+    provenance_metadata: Dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+    updated_at: datetime
+
+
+class AccommodationSelectionResponse(BaseModel):
+    selected_id: str
+    accommodations: List[AccommodationOptionResponse]
+    budget_breakdown: BudgetBreakdownSchema
+
+
+class TransportationSelectionResponse(BaseModel):
+    selected_id: str
+    transportation_options: List[TransportationOptionResponse]
+    budget_breakdown: BudgetBreakdownSchema

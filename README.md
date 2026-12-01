@@ -24,7 +24,7 @@ Most AI trip planners generate confident fiction: made-up restaurant names, ungr
 | Pillar | How Roamly Implements It |
 |---|---|
 | **Deterministic Math & Budgets** | Financial totals, currency formatting, date ranges, and Haversine distances run deterministically in integer cents via `BudgetService` and `@roamly/shared-utils` — never inside an LLM. |
-| **Fact vs. Estimate Provenance** | Live `Open-Meteo` forecasts (16-day horizon), seasonal baselines beyond 16 days, `OSM Nominatim` coordinates, and AI suggestions are explicitly labeled rather than disguised as guarantees. |
+| **Fact vs. Estimate Provenance** | Live `Open-Meteo` forecasts (16-day horizon), seasonal baselines beyond 16 days, `OSM Nominatim` coordinates, live `OSRM` highway driving corridors, and explicitly badged stay/transit estimates with 1-click Google Flights, Google Hotels, and Google Maps deep links. |
 | **Zero-Hallucination Imagery** | A 5-level location image resolver scores Wikimedia Commons candidates by name and coordinate proximity (`@roamly/shared-utils`) and falls back to bespoke category artwork on unverified stops instead of misleading city photos. |
 | **OpenAPI Single Source of Truth** | FastAPI Pydantic v2 schemas drive `packages/api-client/openapi.json` and TypeScript contracts shared across Next.js web (`apps/web`) and Expo mobile (`apps/mobile`). |
 | **Defense-in-Depth Security** | Zero AI or service keys ever touch client bundles; SSRF validation protects URL extraction; all 16 PostgreSQL `public` tables enforce Row-Level Security (`RLS`) with `anon`/`authenticated` PostgREST access revoked. |
@@ -49,15 +49,16 @@ flowchart LR
 
     subgraph Backend["FastAPI Platform (apps/api)"]
         api["Versioned REST & SSE Routers"]
-        services["Services: Trips, Budget, Explore & Inspiration"]
+        services["Services: Trips, Logistics, Budget, Explore & Inspiration"]
         guard["SSRF URL Validator & Auth JWT Verification"]
-        workflow["Travel Planning & Replanning Workflow"]
+        workflow["Multi-Agent Grounding & Planning Workflow (Weather, Destination, Stays, Transit, Itinerary)"]
     end
 
     subgraph External["Providers & Persistence"]
         gemini["Google Gemini API"]
         meteo["Open-Meteo Forecasts"]
         nominatim["OSM Nominatim Geocoding"]
+        osrm["OSRM Road Routing"]
         youtube["YouTube / Social Metadata & Media"]
         supaAuth["Supabase Auth (ES256/RS256/HS256)"]
         pg[("Supabase PostgreSQL (RLS Enabled)")]
@@ -67,6 +68,7 @@ flowchart LR
     mobile --> client
     web --> tokens
     web --> utils
+    web --> osrm
     client --> types
     web --> supaAuth
     mobile --> supaAuth
@@ -96,14 +98,16 @@ flowchart LR
 - **User-Approved Weaving**: Extracted spots are geo-verified via `Nominatim` and presented as an interactive checklist. Checked places are woven into a balanced full-day itinerary alongside local dining and rest breaks (`relaxation`).
 - **Session Isolation**: Video extraction in the trip creation wizard is scoped strictly per trip session (`sessionSourceIds`), so new trips start clean without surfacing previous videos.
 
-### 3. Guided Trip Wizard & 4-Tab Trip Workspace
-- **Tap-First Trip Creation (`/trips/new`)**: Choose origin hub, curated or custom destination, flexible/exact dates, travelers and child age groups, target budget, style tags, and optional inspiration links.
-- **Live Traveler Progress (`PlanningProgress`)**: Streams Server-Sent Events (`/api/v1/agents/runs/{id}/stream`) into human-readable milestones (forecast grounding → stop curation → budget balance) with recoverable retry handling.
-- **Trip Workspace Command Center (`/trips/[id]`)**:
-  - **Overview**: Trip readiness, estimated spend vs. target budget, forecast window, and departure summary.
+### 3. Multi-Agent Grounding, Guided Wizard & 6-Tab Trip Workspace
+- **Tap-First Trip Creation (`/trips/new`)**: Choose origin hub, curated or custom destination, arrival travel mode (`Flying`, `Driving`, `Train / Rail`, `Bus / Coach`, or `Flexible`), flexible/exact dates, travelers and child age groups, target budget, style tags, and optional inspiration links.
+- **Live Traveler Progress (`PlanningProgress`)**: Streams authenticated Server-Sent Events (`GET /api/v1/agents/runs/{id}/stream`) across the 5 planning milestones (`WeatherAgent`, `DestinationAgent`, `AccommodationAgent`, `TransportationAgent`, and itinerary/budget persistence) with recoverable retry handling.
+- **Trip Workspace Command Center (`/trips/[id]`)** *(compact overview header strip + silent tab-focus state preservation)*:
+  - **Travel**: Split into **Getting There & Back** (`arrival_departure` round-trip flight, rail, coach, or road-trip options with interactive `DrivingRouteMap` OSRM highway corridor, distance & drive time) and **Getting Around Locally** (`local_transit` pass/mobility options + local transit guide), with independent selection and live fare/route links.
+  - **Stays**: Budget-calibrated accommodation tiers (`Budget`, `Mid-Range`, `Boutique / Luxury`) with nightly and total stay math, neighborhood context, persisted selection, and 1-click Google Hotels search links.
   - **Itinerary**: Day filter pills, inline day theme editing, activity CRUD, **Pin/Lock toggles (`is_user_approved`)**, stop reordering (`order_index`), and a sticky desktop **Route Map** (`TripMapPanel` with OpenStreetMap embed, click-to-focus pins, and Haversine hop distances) plus a mobile map drawer.
-  - **Inspiration**: Source accordions, day assignment dropdowns, **"Save"** for `/saved`, and batch add/remove actions synced with the itinerary.
-  - **Logistics & Budget**: Category budget progress bars, live/seasonal weather cards, and an interactive `localStorage`-persisted packing checklist.
+  - **Packing**: Dedicated `localStorage`-persisted packing checklist seeded from weather clothing recommendations with custom item tracking.
+  - **Inspiration**: Source accordions, day assignment dropdowns, **"Save"** for `/saved`, and batch add/remove actions synced silently in place.
+  - **Budget**: Holistic trip budget breakdown (`LogisticsService` + `BudgetService`) rolling up selected stays, arrival/departure transit, local mobility, and daily activities against target budget alongside daily weather cards.
 
 ### 4. Editorial Design System, Dark Mode & Account Security
 - **Warm Editorial & Zero-FOUC Dark Mode**: Crafted with `Fraunces` display typography, `Plus Jakarta Sans` UI text, selective glassmorphism (`.glass-nav`, `.glass-float`, `.glass-dark`), and a persistent `Light` / `Dark` / `System` theme switcher in the navbar, account menu, and `/settings`.
@@ -138,7 +142,7 @@ flowchart LR
 | `/explore/[slug]` | Destination guide with daily budget baseline, 5-day weather outlook & verified landmarks |
 | `/trips` | Full trips library with search, status filters, sorting & delete confirmation |
 | `/trips/new` | 5-step guided trip creation wizard with live SSE launch progress |
-| `/trips/[id]` | 4-tab Trip Workspace (`Overview`, `Itinerary` + Map, `Inspiration`, `Logistics & Budget`) |
+| `/trips/[id]` | 6-tab Trip Workspace (`Travel`, `Stays`, `Itinerary` + Map, `Packing`, `Inspiration`, `Budget`) |
 | `/saved` | Saved destinations & saved places with direct trip assignment |
 | `/settings` | Account details, Light/Dark/System appearance selector & password update |
 | `/settings/preferences` | Editable default travel preferences |
@@ -224,11 +228,11 @@ pnpm dev
 
 | Check | Command | Latest Verified Scope |
 |---|---|---|
-| **Backend API Tests** | `$env:PYTHONPATH="apps/api"; .\apps\api\.venv\Scripts\python -m pytest apps/api/tests -v` *(or `PYTHONPATH=apps/api pytest apps/api/tests -v`)* | `54` passing tests (`pytest`, `httpx`, `aiosqlite`) |
+| **Backend API Tests** | `$env:PYTHONPATH="apps/api"; .\apps\api\.venv\Scripts\python -m pytest apps/api/tests -v` *(or `PYTHONPATH=apps/api pytest apps/api/tests -v`)* | `57` passing tests (`pytest`, `httpx`, `aiosqlite`) |
 | **Shared Utils Unit Tests** | `pnpm --filter @roamly/shared-utils test` | `13` passing tests across 3 suites (`Vitest`) |
 | **Monorepo Typecheck** | `pnpm run typecheck` | `10/10` Turborepo tasks (`api-client`, `design-tokens`, `shared-types`, `shared-utils`, `mobile`, `web`) |
 | **Web Production Build** | `pnpm --filter @roamly/web build` | Clean Next.js 15 build across `13` routes |
-| **OpenAPI Contract Sync** | `pnpm run generate:client` | Regenerates `packages/api-client/openapi.json` from FastAPI |
+| **OpenAPI Contract Sync** | `pnpm run generate:client` | Regenerates `packages/api-client/openapi.json` (`35` endpoints) from FastAPI |
 
 ---
 
@@ -241,7 +245,7 @@ pnpm dev
 | **M3** | Explore Destinations Experience & Saved Bookmarks (`/explore`, `/saved`) | **Completed** |
 | **M4** | AI Inspiration Analysis (YouTube, Social/Guide Links, Media Uploads & Selective Weaving) | **Completed** |
 | **Design & Hardening** | Editorial UI/UX Redesign, 5-Level Location Imagery, Live SSE Progress, Route Map, Dark Mode, Password Recovery & PostgreSQL RLS | **Completed** |
-| **M5** | Full Multi-Agent Grounding Pipeline Expansion | Planned |
+| **M5** | Full Multi-Agent Grounding Pipeline, 6-Tab Workspace (`Travel`, `Stays`, `Packing`) & Holistic Logistics Rollups | **Completed** |
 | **M6** | Trip Ripple Selective Replanning & Vector Map Upgrades | Planned |
 | **M7** | Group Coordination, Multi-Traveler Preferences & Voting | Planned |
 | **M8** | Expo Mobile Parity & Production Deployment Hardening | Planned |

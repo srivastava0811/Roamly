@@ -130,8 +130,20 @@ async def get_agent_run_events(
 
 
 @router.get("/runs/{run_id}/stream")
-async def stream_agent_execution(run_id: str):
-    """Server-Sent Events (SSE) endpoint for streaming agent run progress."""
+async def stream_agent_execution(
+    run_id: str,
+    trip_id: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Authenticated Server-Sent Events (SSE) endpoint for streaming agent run progress."""
+    run_result = await db.execute(select(AgentRun).where(AgentRun.id == run_id))
+    run = run_result.scalars().first()
+    if run:
+        await TripService(db).get_trip_model(run.trip_id, current_user.id)
+    elif trip_id:
+        await TripService(db).get_trip_model(trip_id, current_user.id)
+
     return StreamingResponse(
         event_publisher.subscribe(run_id),
         media_type="text/event-stream",

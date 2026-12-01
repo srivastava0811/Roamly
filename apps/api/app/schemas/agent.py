@@ -1,7 +1,11 @@
 from typing import Optional, Dict, Any, List
 from datetime import datetime
 from pydantic import BaseModel, Field
-from app.schemas.itinerary import ItineraryDayResponse
+from app.schemas.itinerary import (
+    AccommodationOptionResponse,
+    ItineraryDayResponse,
+    TransportationOptionResponse,
+)
 from app.schemas.budget import BudgetBreakdownSchema
 
 
@@ -43,5 +47,7 @@ class TripPlanGenerationResponse(BaseModel):
     status: str
     model_identifier: Optional[str] = None
     itinerary_days: List[ItineraryDayResponse]
+    accommodations: List[AccommodationOptionResponse] = Field(default_factory=list)
+    transportation_options: List[TransportationOptionResponse] = Field(default_factory=list)
     budget_breakdown: BudgetBreakdownSchema
     packing_list: List[str] = Field(default_factory=list)

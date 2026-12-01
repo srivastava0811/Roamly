@@ -3,6 +3,8 @@ import {
   Trip,
   ItineraryDay,
   Activity,
+  AccommodationOption,
+  TransportationOption,
   BudgetBreakdown,
   AgentEvent,
   AgentRun,
@@ -139,12 +141,26 @@ export interface TripPlanRequest {
   run_id?: string;
 }
 
+export interface AccommodationSelectionResponse {
+  selectedId: string;
+  accommodations: AccommodationOption[];
+  budgetBreakdown: BudgetBreakdown;
+}
+
+export interface TransportationSelectionResponse {
+  selectedId: string;
+  transportationOptions: TransportationOption[];
+  budgetBreakdown: BudgetBreakdown;
+}
+
 export interface TripPlanGenerationResponse {
   run_id: string;
   trip_id: string;
   status: string;
   model_identifier?: string;
   itinerary_days: ItineraryDay[];
+  accommodations?: AccommodationOption[];
+  transportation_options?: TransportationOption[];
   budget_breakdown: BudgetBreakdown;
   packing_list: string[];
 }
@@ -491,6 +507,42 @@ export class RoamlyApiClient {
     return this.request<ApiResponseEnvelope<BudgetBreakdown>>(`/api/v1/trips/${encodeURIComponent(tripId)}/budget`);
   }
 
+  public async getTripAccommodations(
+    tripId: string
+  ): Promise<ApiResponseEnvelope<AccommodationOption[]>> {
+    return this.request<ApiResponseEnvelope<AccommodationOption[]>>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/accommodations`
+    );
+  }
+
+  public async selectTripAccommodation(
+    tripId: string,
+    optionId: string
+  ): Promise<ApiResponseEnvelope<AccommodationSelectionResponse>> {
+    return this.request<ApiResponseEnvelope<AccommodationSelectionResponse>>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/accommodations/${encodeURIComponent(optionId)}/select`,
+      { method: 'POST' }
+    );
+  }
+
+  public async getTripTransportation(
+    tripId: string
+  ): Promise<ApiResponseEnvelope<TransportationOption[]>> {
+    return this.request<ApiResponseEnvelope<TransportationOption[]>>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/transportation`
+    );
+  }
+
+  public async selectTripTransportation(
+    tripId: string,
+    optionId: string
+  ): Promise<ApiResponseEnvelope<TransportationSelectionResponse>> {
+    return this.request<ApiResponseEnvelope<TransportationSelectionResponse>>(
+      `/api/v1/trips/${encodeURIComponent(tripId)}/transportation/${encodeURIComponent(optionId)}/select`,
+      { method: 'POST' }
+    );
+  }
+
   // -----------------------------------------------------------
   // Itinerary Days
   // -----------------------------------------------------------
@@ -677,28 +729,88 @@ export class RoamlyApiClient {
   public streamAgentRun(
     runId: string,
     onEvent: (event: AgentEvent) => void,
-    onError?: (error: Error) => void
+    onError?: (error: Error) => void,
+    tripId?: string
   ): () => void {
-    const url = `${this.baseUrl}/api/v1/agents/runs/${encodeURIComponent(runId)}/stream`;
-    
-    if (typeof EventSource !== 'undefined') {
-      const eventSource = new EventSource(url);
-      eventSource.onmessage = (event) => {
-        try {
-          const parsed = JSON.parse(event.data) as AgentEvent;
-          onEvent(parsed);
-        } catch (err) {
-          if (onError) onError(err instanceof Error ? err : new Error('Failed to parse SSE payload'));
-        }
-      };
-      eventSource.onerror = (err) => {
-        if (onError) onError(new Error(`EventSource error: ${JSON.stringify(err)}`));
-      };
-      return () => {
-        eventSource.close();
-      };
-    }
+    const query = tripId ? `?trip_id=${encodeURIComponent(tripId)}` : '';
+    const url = `${this.baseUrl}/api/v1/agents/runs/${encodeURIComponent(runId)}/stream${query}`;
+    const controller = new AbortController();
 
-    return () => {};
+    (async () => {
+      try {
+        const headers: Record<string, string> = {
+          Accept: 'text/event-stream',
+          ...this.customHeaders,
+        };
+        if (this.getAuthToken) {
+          const token = await this.getAuthToken();
+          if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+          }
+        }
+
+        const response = await fetch(url, {
+          method: 'GET',
+          headers,
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new ApiClientError(`SSE connection failed (${response.status})`, response.status);
+        }
+        if (!response.body) {
+          return;
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+          let boundary = buffer.indexOf('\n\n');
+          while (boundary !== -1) {
+            const rawBlock = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+
+            const dataLines = rawBlock
+              .split('\n')
+              .filter((line) => line.startsWith('data:'))
+              .map((line) => line.slice(5).trimStart());
+
+            if (dataLines.length > 0) {
+              try {
+                const parsed = JSON.parse(dataLines.join('\n')) as unknown;
+                onEvent(toCamelCase<AgentEvent>(parsed));
+              } catch (parseErr) {
+                if (onError) {
+                  onError(
+                    parseErr instanceof Error
+                      ? parseErr
+                      : new Error('Failed to parse SSE payload')
+                  );
+                }
+              }
+            }
+
+            boundary = buffer.indexOf('\n\n');
+          }
+        }
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
+        if (onError) {
+          onError(err instanceof Error ? err : new Error('SSE stream disconnected'));
+        }
+      }
+    })();
+
+    return () => {
+      controller.abort();
+    };
   }
 }

@@ -1170,6 +1170,212 @@
         }
       }
     },
+    "/api/v1/trips/{trip_id}/accommodations": {
+      "get": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "List Trip Accommodations",
+        "operationId": "list_trip_accommodations_api_v1_trips__trip_id__accommodations_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trip Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_List_AccommodationOptionResponse__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{trip_id}/accommodations/{option_id}/select": {
+      "post": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "Select Trip Accommodation",
+        "operationId": "select_trip_accommodation_api_v1_trips__trip_id__accommodations__option_id__select_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trip Id"
+            }
+          },
+          {
+            "name": "option_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Option Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_AccommodationSelectionResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{trip_id}/transportation": {
+      "get": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "List Trip Transportation",
+        "operationId": "list_trip_transportation_api_v1_trips__trip_id__transportation_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trip Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_List_TransportationOptionResponse__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{trip_id}/transportation/{option_id}/select": {
+      "post": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "Select Trip Transportation",
+        "operationId": "select_trip_transportation_api_v1_trips__trip_id__transportation__option_id__select_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trip Id"
+            }
+          },
+          {
+            "name": "option_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Option Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseEnvelope_TransportationSelectionResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips/{trip_id}/days": {
       "post": {
         "tags": [
@@ -2183,8 +2389,13 @@
           "Agents"
         ],
         "summary": "Stream Agent Execution",
-        "description": "Server-Sent Events (SSE) endpoint for streaming agent run progress.",
+        "description": "Authenticated Server-Sent Events (SSE) endpoint for streaming agent run progress.",
         "operationId": "stream_agent_execution_api_v1_agents_runs__run_id__stream_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "run_id",
@@ -2193,6 +2404,22 @@
             "schema": {
               "type": "string",
               "title": "Run Id"
+            }
+          },
+          {
+            "name": "trip_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trip Id"
             }
           }
         ],
@@ -2221,6 +2448,139 @@
   },
   "components": {
     "schemas": {
+      "AccommodationOptionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "trip_id": {
+            "type": "string",
+            "title": "Trip Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "check_in_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Check In Date"
+          },
+          "check_out_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Check Out Date"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "coordinates": {
+            "$ref": "#/components/schemas/CoordinatesSchema"
+          },
+          "price_per_night": {
+            "$ref": "#/components/schemas/MoneySchema"
+          },
+          "total_price": {
+            "$ref": "#/components/schemas/MoneySchema"
+          },
+          "selected": {
+            "type": "boolean",
+            "title": "Selected"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "amenities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Amenities"
+          },
+          "booking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Url"
+          },
+          "provenance_metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Provenance Metadata"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "trip_id",
+          "name",
+          "type",
+          "check_in_date",
+          "check_out_date",
+          "address",
+          "coordinates",
+          "price_per_night",
+          "total_price",
+          "selected",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AccommodationOptionResponse"
+      },
+      "AccommodationSelectionResponse": {
+        "properties": {
+          "selected_id": {
+            "type": "string",
+            "title": "Selected Id"
+          },
+          "accommodations": {
+            "items": {
+              "$ref": "#/components/schemas/AccommodationOptionResponse"
+            },
+            "type": "array",
+            "title": "Accommodations"
+          },
+          "budget_breakdown": {
+            "$ref": "#/components/schemas/BudgetBreakdownSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "selected_id",
+          "accommodations",
+          "budget_breakdown"
+        ],
+        "title": "AccommodationSelectionResponse"
+      },
       "ActivityCreateRequest": {
         "properties": {
           "name": {
@@ -2888,6 +3248,21 @@
         "type": "object",
         "title": "AnalyzeInspirationUrlRequest"
       },
+      "ApiResponseEnvelope_AccommodationSelectionResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AccommodationSelectionResponse"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[AccommodationSelectionResponse]"
+      },
       "ApiResponseEnvelope_ActivityResponse_": {
         "properties": {
           "data": {
@@ -3070,6 +3445,25 @@
         ],
         "title": "ApiResponseEnvelope[ItineraryDayResponse]"
       },
+      "ApiResponseEnvelope_List_AccommodationOptionResponse__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AccommodationOptionResponse"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[List[AccommodationOptionResponse]]"
+      },
       "ApiResponseEnvelope_List_ActivityResponse__": {
         "properties": {
           "data": {
@@ -3223,6 +3617,25 @@
         ],
         "title": "ApiResponseEnvelope[List[PlaceItem]]"
       },
+      "ApiResponseEnvelope_List_TransportationOptionResponse__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/TransportationOptionResponse"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[List[TransportationOptionResponse]]"
+      },
       "ApiResponseEnvelope_List_TripResponse__": {
         "properties": {
           "data": {
@@ -3256,6 +3669,21 @@
           "data"
         ],
         "title": "ApiResponseEnvelope[SavedDestinationStatusSchema]"
+      },
+      "ApiResponseEnvelope_TransportationSelectionResponse_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TransportationSelectionResponse"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/MetaSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ApiResponseEnvelope[TransportationSelectionResponse]"
       },
       "ApiResponseEnvelope_TripPlanGenerationResponse_": {
         "properties": {
@@ -4897,6 +5325,122 @@
         ],
         "title": "ServiceStatusSchema"
       },
+      "TransportationOptionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "trip_id": {
+            "type": "string",
+            "title": "Trip Id"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "departure_time": {
+            "type": "string",
+            "title": "Departure Time"
+          },
+          "arrival_time": {
+            "type": "string",
+            "title": "Arrival Time"
+          },
+          "origin_name": {
+            "type": "string",
+            "title": "Origin Name"
+          },
+          "destination_name": {
+            "type": "string",
+            "title": "Destination Name"
+          },
+          "carrier_or_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier Or Provider"
+          },
+          "estimated_cost": {
+            "$ref": "#/components/schemas/MoneySchema"
+          },
+          "selected": {
+            "type": "boolean",
+            "title": "Selected"
+          },
+          "booking_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Url"
+          },
+          "provenance_metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Provenance Metadata"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "trip_id",
+          "mode",
+          "departure_time",
+          "arrival_time",
+          "origin_name",
+          "destination_name",
+          "estimated_cost",
+          "selected",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TransportationOptionResponse"
+      },
+      "TransportationSelectionResponse": {
+        "properties": {
+          "selected_id": {
+            "type": "string",
+            "title": "Selected Id"
+          },
+          "transportation_options": {
+            "items": {
+              "$ref": "#/components/schemas/TransportationOptionResponse"
+            },
+            "type": "array",
+            "title": "Transportation Options"
+          },
+          "budget_breakdown": {
+            "$ref": "#/components/schemas/BudgetBreakdownSchema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "selected_id",
+          "transportation_options",
+          "budget_breakdown"
+        ],
+        "title": "TransportationSelectionResponse"
+      },
       "TripCreateRequest": {
         "properties": {
           "title": {
@@ -5059,6 +5603,20 @@
             },
             "type": "array",
             "title": "Itinerary Days"
+          },
+          "accommodations": {
+            "items": {
+              "$ref": "#/components/schemas/AccommodationOptionResponse"
+            },
+            "type": "array",
+            "title": "Accommodations"
+          },
+          "transportation_options": {
+            "items": {
+              "$ref": "#/components/schemas/TransportationOptionResponse"
+            },
+            "type": "array",
+            "title": "Transportation Options"
           },
           "budget_breakdown": {
             "$ref": "#/components/schemas/BudgetBreakdownSchema"

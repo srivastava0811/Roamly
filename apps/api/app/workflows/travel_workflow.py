@@ -7,28 +7,38 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.agents.accommodation_agent import AccommodationAgent
 from app.agents.base import AgentRole
+from app.agents.destination_agent import DestinationDiscoveryAgent
 from app.agents.itinerary_agent import ItineraryPlannerAgent
-from app.core.config import settings
+from app.agents.transport_agent import TransportationAgent
+from app.agents.weather_agent import WeatherWardrobeAgent
 from app.core.exceptions import ValidationException
 from app.core.logging import logger
 from app.events.publisher import event_publisher
 from app.models.agent import AgentEvent, AgentRun
 from app.models.inspiration import InspirationFinding
-from app.models.itinerary import Activity, ItineraryDay
+from app.models.itinerary import (
+    AccommodationOption,
+    Activity,
+    ItineraryDay,
+    TransportationOption,
+)
 from app.models.trip import Trip, TripRevision
-from app.providers.places import MockPlacesProvider, NominatimPlacesProvider
-from app.providers.weather.mock import MockWeatherProvider
-from app.providers.weather.open_meteo import OpenMeteoWeatherProvider
 from app.schemas.agent import (
     AgentEventSchema,
     TripPlanGenerationResponse,
     TripPlanRequest,
 )
-from app.schemas.itinerary import ItineraryDayResponse
+from app.schemas.itinerary import (
+    AccommodationOptionResponse,
+    ItineraryDayResponse,
+    TransportationOptionResponse,
+)
 from app.services.budget_service import BudgetService
 from app.services.inspiration_service import InspirationAnalysisService
 from app.services.itinerary_service import ItineraryService
+from app.services.logistics_service import LogisticsService
 from app.services.trip_service import TripService
 from app.services.user_service import UserService
 
@@ -87,108 +97,6 @@ class TravelPlanningWorkflow:
                 timestamp=now,
             ),
         )
-
-    async def _fetch_weather_and_packing(
-        self,
-        latitude: float,
-        longitude: float,
-        start_date: date,
-        end_date: date,
-    ) -> Tuple[List[Dict[str, Any]], List[str]]:
-        use_mock = settings.provider_mode == "mock" or settings.roamly_env == "test"
-        result = None
-
-        if not use_mock:
-            try:
-                live_provider = OpenMeteoWeatherProvider()
-                result = await live_provider.get_forecast(
-                    latitude=latitude,
-                    longitude=longitude,
-                    start_date=start_date,
-                    end_date=end_date,
-                )
-            except Exception as exc:
-                logger.warning(f"Open-Meteo weather fetch failed ({exc}); falling back to MockWeatherProvider.")
-                result = None
-
-        if result is None or not result.data:
-            mock_provider = MockWeatherProvider()
-            result = await mock_provider.get_forecast(
-                latitude=latitude,
-                longitude=longitude,
-                start_date=start_date,
-                end_date=end_date,
-            )
-
-        weather_dicts: List[Dict[str, Any]] = []
-        packing_seen: set[str] = set()
-        packing_list: List[str] = []
-
-        for day_forecast in result.data:
-            weather_dicts.append(
-                {
-                    "forecast_date": day_forecast.forecast_date.isoformat(),
-                    "temp_max_celsius": day_forecast.temp_max_celsius,
-                    "temp_min_celsius": day_forecast.temp_min_celsius,
-                    "weather_condition": day_forecast.weather_condition,
-                    "precipitation_probability": day_forecast.precipitation_probability,
-                    "uv_index": day_forecast.uv_index,
-                    "clothing_recommendations": day_forecast.clothing_recommendations,
-                    "is_estimate": day_forecast.is_estimate,
-                    "estimate_note": day_forecast.estimate_note,
-                }
-            )
-            for item in day_forecast.clothing_recommendations:
-                if item not in packing_seen:
-                    packing_seen.add(item)
-                    packing_list.append(item)
-
-        return weather_dicts, packing_list
-
-    async def _fetch_destination_places(
-        self,
-        city: str,
-        limit: int = 12,
-    ) -> List[Dict[str, Any]]:
-        use_mock = settings.provider_mode == "mock" or settings.roamly_env == "test"
-        if use_mock:
-            res = await MockPlacesProvider().search_places("attractions", city, limit=limit)
-            return [
-                {
-                    "name": p.name,
-                    "category": p.category,
-                    "address": p.address,
-                    "latitude": p.latitude,
-                    "longitude": p.longitude,
-                }
-                for p in res.data
-            ]
-
-        provider = NominatimPlacesProvider()
-        collected: List[Dict[str, Any]] = []
-        seen_names: set[str] = set()
-        for query in ("museum", "park", "restaurant"):
-            if len(collected) >= limit:
-                break
-            try:
-                res = await provider.search_places(query=query, city=city, limit=5)
-                for p in res.data:
-                    if p.name not in seen_names:
-                        seen_names.add(p.name)
-                        collected.append(
-                            {
-                                "name": p.name,
-                                "category": p.category,
-                                "address": p.address,
-                                "latitude": p.latitude,
-                                "longitude": p.longitude,
-                            }
-                        )
-                    if len(collected) >= limit:
-                        break
-            except Exception as exc:
-                logger.warning(f"Place grounding query '{query}' in '{city}' failed: {exc}")
-        return collected
 
     @staticmethod
     def _sanitize_time(value: Any) -> Optional[str]:
@@ -307,19 +215,55 @@ class TravelPlanningWorkflow:
 
         try:
             # ---------------------------------------------------------
-            # Step 1: Weather Grounding & Wardrobe Prep
+            # Step 1: Orchestrator Start & Destination Discovery
             # ---------------------------------------------------------
-            weather_dicts, packing_list = await self._fetch_weather_and_packing(
-                latitude=trip.destination.latitude,
-                longitude=trip.destination.longitude,
-                start_date=trip.start_date,
-                end_date=trip.end_date,
+            await self._emit_event(
+                run_id=run_id,
+                agent_role=AgentRole.ORCHESTRATOR.value,
+                step_number=1,
+                stage_name="planning_started",
+                status="started",
+                message=f"Coordinating trip planning for {trip.destination.name}.",
             )
+
+            discovery_result = await DestinationDiscoveryAgent().execute(
+                {
+                    "city": trip.destination.name,
+                    "country": trip.destination.country,
+                    "interests": preferences.get("interests", []),
+                    "limit": 12,
+                }
+            )
+            discovered_places: List[Dict[str, Any]] = discovery_result.output.get("places", [])
+
+            await self._emit_event(
+                run_id=run_id,
+                agent_role=AgentRole.DESTINATION_DISCOVERY.value,
+                step_number=2,
+                stage_name="destination_grounding",
+                status="completed",
+                message=f"Grounded {len(discovered_places)} points of interest in {trip.destination.name}.",
+                metadata={"places_count": len(discovered_places)},
+            )
+
+            # ---------------------------------------------------------
+            # Step 2: Weather Grounding & Wardrobe Prep
+            # ---------------------------------------------------------
+            weather_result = await WeatherWardrobeAgent().execute(
+                {
+                    "latitude": trip.destination.latitude,
+                    "longitude": trip.destination.longitude,
+                    "start_date": trip.start_date,
+                    "end_date": trip.end_date,
+                }
+            )
+            weather_dicts: List[Dict[str, Any]] = weather_result.output.get("weather_days", [])
+            packing_list: List[str] = weather_result.output.get("packing_list", [])
 
             await self._emit_event(
                 run_id=run_id,
                 agent_role=AgentRole.WEATHER_WARDROBE.value,
-                step_number=1,
+                step_number=3,
                 stage_name="weather_grounding",
                 status="completed",
                 message=f"Fetched {len(weather_dicts)}-day forecast and synthesized {len(packing_list)} wardrobe items for {trip.destination.name}.",
@@ -327,20 +271,74 @@ class TravelPlanningWorkflow:
             )
 
             # ---------------------------------------------------------
-            # Step 2: AI Itinerary Synthesis
+            # Step 3: Accommodation & Transportation Grounding
+            # ---------------------------------------------------------
+            stay_result = await AccommodationAgent().execute(
+                {
+                    "city": trip.destination.name,
+                    "country": trip.destination.country,
+                    "latitude": trip.destination.latitude,
+                    "longitude": trip.destination.longitude,
+                    "check_in": trip.start_date,
+                    "check_out": trip.end_date,
+                    "party_size": trip.party_size,
+                    "currency": trip.total_budget_currency,
+                    "total_budget": trip.total_budget_amount,
+                    "accommodation_preferences": preferences.get("accommodation_preferences", []),
+                }
+            )
+            raw_accommodations: List[Dict[str, Any]] = stay_result.output.get("accommodations", [])
+
+            await self._emit_event(
+                run_id=run_id,
+                agent_role=AgentRole.ACCOMMODATION.value,
+                step_number=4,
+                stage_name="accommodation_grounding",
+                status="completed",
+                message=f"Prepared {len(raw_accommodations)} stay options in {trip.destination.name}.",
+                metadata={"accommodations_count": len(raw_accommodations)},
+            )
+
+            transit_result = await TransportationAgent().execute(
+                {
+                    "origin_city": trip.origin_city,
+                    "origin_latitude": trip.origin_latitude,
+                    "origin_longitude": trip.origin_longitude,
+                    "destination_city": trip.destination.name,
+                    "destination_country": trip.destination.country,
+                    "destination_latitude": trip.destination.latitude,
+                    "destination_longitude": trip.destination.longitude,
+                    "start_date": trip.start_date,
+                    "end_date": trip.end_date,
+                    "party_size": trip.party_size,
+                    "currency": trip.total_budget_currency,
+                    "total_budget": trip.total_budget_amount,
+                    "transportation_preferences": preferences.get("transportation_preferences", []),
+                    "arrival_travel_mode": preferences.get("arrival_travel_mode", "auto"),
+                }
+            )
+            raw_transits: List[Dict[str, Any]] = transit_result.output.get("transportation_options", [])
+
+            await self._emit_event(
+                run_id=run_id,
+                agent_role=AgentRole.TRANSPORTATION.value,
+                step_number=5,
+                stage_name="transportation_grounding",
+                status="completed",
+                message=f"Estimated {len(raw_transits)} arrival and local transit options.",
+                metadata={"transportation_count": len(raw_transits)},
+            )
+
+            # ---------------------------------------------------------
+            # Step 4: AI Itinerary Synthesis
             # ---------------------------------------------------------
             await self._emit_event(
                 run_id=run_id,
                 agent_role=AgentRole.ITINERARY_ROUTING.value,
-                step_number=2,
+                step_number=6,
                 stage_name="itinerary_synthesis",
                 status="in_progress",
                 message=f"Synthesizing day-by-day itinerary for {trip.destination.name}...",
-            )
-
-            discovered_places = await self._fetch_destination_places(
-                city=trip.destination.name,
-                limit=12,
             )
 
             approved_res = await self.session.execute(
@@ -397,7 +395,7 @@ class TravelPlanningWorkflow:
             await self._emit_event(
                 run_id=run_id,
                 agent_role=AgentRole.ITINERARY_ROUTING.value,
-                step_number=2,
+                step_number=6,
                 stage_name="itinerary_synthesis",
                 status="completed",
                 message=f"Generated {len(raw_days)} itinerary days via {exec_result.model_identifier}.",
@@ -789,7 +787,64 @@ class TravelPlanningWorkflow:
                 for idx_act, act in enumerate(day_activities):
                     act.order_index = idx_act
 
-            # Phase A flush: insert all ItineraryDay + Activity rows into PostgreSQL first
+            # Replace previously generated accommodation & transportation options
+            for existing_stay in list(trip.accommodation_options or []):
+                await self.session.delete(existing_stay)
+            for existing_transit in list(trip.transportation_options or []):
+                await self.session.delete(existing_transit)
+            await self.session.flush()
+
+            persisted_accommodations: List[AccommodationOption] = []
+            for stay_payload in raw_accommodations:
+                stay_model = AccommodationOption(
+                    id=str(uuid.uuid4()),
+                    trip_id=trip.id,
+                    name=str(stay_payload["name"])[:200],
+                    type=str(stay_payload.get("type", "hotel"))[:50],
+                    check_in_date=stay_payload["check_in_date"],
+                    check_out_date=stay_payload["check_out_date"],
+                    address=str(stay_payload["address"])[:255],
+                    latitude=float(stay_payload["latitude"]),
+                    longitude=float(stay_payload["longitude"]),
+                    price_per_night=float(stay_payload["price_per_night"]),
+                    total_price=float(stay_payload["total_price"]),
+                    currency=str(stay_payload.get("currency", trip.total_budget_currency))[:3],
+                    selected=bool(stay_payload.get("selected", False)),
+                    rating=stay_payload.get("rating"),
+                    provenance_metadata=dict(stay_payload.get("provenance_metadata") or {}),
+                )
+                self.session.add(stay_model)
+                persisted_accommodations.append(stay_model)
+                if stay_model.selected:
+                    category_estimates["lodging"] = (
+                        category_estimates.get("lodging", 0.0) + stay_model.total_price
+                    )
+
+            persisted_transits: List[TransportationOption] = []
+            for transit_payload in raw_transits:
+                transit_model = TransportationOption(
+                    id=str(uuid.uuid4()),
+                    trip_id=trip.id,
+                    mode=str(transit_payload["mode"])[:30],
+                    departure_time=str(transit_payload["departure_time"])[:30],
+                    arrival_time=str(transit_payload["arrival_time"])[:30],
+                    origin_name=str(transit_payload["origin_name"])[:200],
+                    destination_name=str(transit_payload["destination_name"])[:200],
+                    carrier_or_provider=transit_payload.get("carrier_or_provider"),
+                    estimated_cost_amount=float(transit_payload["estimated_cost_amount"]),
+                    currency=str(transit_payload.get("currency", trip.total_budget_currency))[:3],
+                    selected=bool(transit_payload.get("selected", False)),
+                    provenance_metadata=dict(transit_payload.get("provenance_metadata") or {}),
+                )
+                self.session.add(transit_model)
+                persisted_transits.append(transit_model)
+                if transit_model.selected:
+                    category_estimates["transportation"] = (
+                        category_estimates.get("transportation", 0.0)
+                        + transit_model.estimated_cost_amount
+                    )
+
+            # Phase A flush: insert ItineraryDay, Activity, AccommodationOption & TransportationOption rows
             await self.session.flush()
             # Phase B flush: link inspiration_findings.pinned_activity_id safely after activities exist
             for finding_obj, act_obj in pending_pin_links:
@@ -800,6 +855,12 @@ class TravelPlanningWorkflow:
             persisted_day_responses: List[ItineraryDayResponse] = [
                 ItineraryService._format_day(day_model, day_activities)
                 for day_model, day_activities in persisted_day_pairs
+            ]
+            persisted_accommodation_responses: List[AccommodationOptionResponse] = [
+                LogisticsService.format_accommodation(m) for m in persisted_accommodations
+            ]
+            persisted_transportation_responses: List[TransportationOptionResponse] = [
+                LogisticsService.format_transportation(m) for m in persisted_transits
             ]
 
             budget_breakdown = BudgetService.calculate_breakdown(
@@ -822,6 +883,8 @@ class TravelPlanningWorkflow:
                 snapshot_data={
                     "run_id": run_id,
                     "days_count": len(persisted_day_responses),
+                    "accommodations_count": len(persisted_accommodation_responses),
+                    "transportation_count": len(persisted_transportation_responses),
                     "model_identifier": exec_result.model_identifier,
                     "packing_list": packing_list,
                 },
@@ -837,6 +900,8 @@ class TravelPlanningWorkflow:
             agent_run.model_identifier = exec_result.model_identifier
             agent_run.output_payload = {
                 "days_generated": len(persisted_day_responses),
+                "accommodations_count": len(persisted_accommodation_responses),
+                "transportation_count": len(persisted_transportation_responses),
                 "packing_list": packing_list,
                 "deterministic_checksum": budget_breakdown.deterministic_checksum,
             }
@@ -845,12 +910,14 @@ class TravelPlanningWorkflow:
             await self._emit_event(
                 run_id=run_id,
                 agent_role=AgentRole.BUDGET.value,
-                step_number=3,
+                step_number=7,
                 stage_name="budget_and_persistence",
                 status="completed",
-                message="Saved itinerary days, recalculated deterministic budget, and completed planning run.",
+                message="Saved itinerary days, stays, transit, and recalculated deterministic budget.",
                 metadata={
                     "days_saved": len(persisted_day_responses),
+                    "accommodations_saved": len(persisted_accommodation_responses),
+                    "transportation_saved": len(persisted_transportation_responses),
                     "total_estimated_cost": budget_breakdown.total_estimated_cost.amount,
                 },
             )
@@ -861,6 +928,8 @@ class TravelPlanningWorkflow:
                 status="completed",
                 model_identifier=exec_result.model_identifier,
                 itinerary_days=persisted_day_responses,
+                accommodations=persisted_accommodation_responses,
+                transportation_options=persisted_transportation_responses,
                 budget_breakdown=budget_breakdown,
                 packing_list=packing_list,
             )

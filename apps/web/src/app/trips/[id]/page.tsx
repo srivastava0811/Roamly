@@ -6,10 +6,12 @@ import { useParams } from 'next/navigation';
 import { User } from '@supabase/supabase-js';
 import { WeatherForecast } from '@roamly/api-client';
 import {
+  AccommodationOption,
   Activity,
   AgentEvent,
   BudgetBreakdown,
   ItineraryDay,
+  TransportationOption,
   Trip,
 } from '@roamly/shared-types';
 import { calculateDaysBetween, formatMoney } from '@roamly/shared-utils';
@@ -21,6 +23,9 @@ import {
   runTripPlanWithProgress,
 } from '@/components/planning/planning-progress';
 import { TripMapPanel } from '@/components/maps/trip-map-panel';
+import { ArrivalTravelMode, TripTravelPanel } from '@/components/trips/trip-travel-panel';
+import { TripStaysPanel } from '@/components/trips/trip-stays-panel';
+import { TripPackingPanel } from '@/components/trips/trip-packing-panel';
 import { LocationImage } from '@/components/ui/location-image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,11 +37,9 @@ import { ModalDialog, SlideOverDrawer } from '@/components/ui/dialog';
 import {
   ArrowDown,
   ArrowLeft,
-  ArrowRight,
   ArrowUp,
-  Briefcase,
+  Bed,
   Calendar,
-  Check,
   CheckCircle2,
   Clock,
   CloudSun,
@@ -46,6 +49,7 @@ import {
   Lock,
   Map as MapIcon,
   MapPin,
+  Plane,
   Plus,
   RefreshCw,
   Sparkles,
@@ -55,7 +59,7 @@ import {
   Wallet,
 } from 'lucide-react';
 
-type WorkspaceTab = 'overview' | 'itinerary' | 'inspiration' | 'logistics';
+type WorkspaceTab = 'travel' | 'stays' | 'itinerary' | 'packing' | 'inspiration' | 'budget';
 
 interface ActivityDraft {
   name: string;
@@ -109,19 +113,23 @@ export default function TripDetailPage() {
 
   const [trip, setTrip] = useState<Trip | null>(null);
   const [days, setDays] = useState<ItineraryDay[]>([]);
+  const [accommodations, setAccommodations] = useState<AccommodationOption[]>([]);
+  const [transportationOptions, setTransportationOptions] = useState<TransportationOption[]>([]);
+  const [selectingStayId, setSelectingStayId] = useState<string | null>(null);
+  const [selectingTransitId, setSelectingTransitId] = useState<string | null>(null);
   const [budget, setBudget] = useState<BudgetBreakdown | null>(null);
   const [weather, setWeather] = useState<WeatherForecast[]>([]);
   const [packingList, setPackingList] = useState<string[]>([]);
-  const [checkedPacking, setCheckedPacking] = useState<Record<string, boolean>>({});
-  const [customPackingItems, setCustomPackingItems] = useState<string[]>([]);
-  const [newPackingInput, setNewPackingInput] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('travel');
   const hasInitializedTabRef = useRef(false);
+  const loadedWorkspaceKeyRef = useRef<string | null>(null);
+  const loadedWeatherKeyRef = useRef<string | null>(null);
+  const [switchingTravelMode, setSwitchingTravelMode] = useState(false);
 
   // Live SSE planning progress
   const [generating, setGenerating] = useState(false);
@@ -142,6 +150,9 @@ export default function TripDetailPage() {
   const [tripEditEndDate, setTripEditEndDate] = useState('');
   const [tripEditPartySize, setTripEditPartySize] = useState('2');
   const [tripEditBudget, setTripEditBudget] = useState('');
+  const [tripEditOriginCity, setTripEditOriginCity] = useState('');
+  const [tripEditOriginCountry, setTripEditOriginCountry] = useState('');
+  const [tripEditTravelMode, setTripEditTravelMode] = useState<ArrivalTravelMode>('flight');
 
   // Add Day inline form
   const [showAddDay, setShowAddDay] = useState(false);
@@ -165,124 +176,108 @@ export default function TripDetailPage() {
   const [editActDraft, setEditActDraft] = useState<ActivityDraft>(EMPTY_ACTIVITY_DRAFT);
   const [savingActivityEdit, setSavingActivityEdit] = useState(false);
 
-  // Load persisted packing check state from localStorage
-  useEffect(() => {
-    if (!tripId || typeof window === 'undefined') return;
-    try {
-      const raw = window.localStorage.getItem(`roamly_packing_${tripId}`);
-      if (raw) {
-        const parsed = JSON.parse(raw) as {
-          checked?: Record<string, boolean>;
-          custom?: string[];
-        };
-        if (parsed.checked) setCheckedPacking(parsed.checked);
-        if (Array.isArray(parsed.custom)) setCustomPackingItems(parsed.custom);
+  const loadTripWorkspace = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!tripId) return;
+      if (!options?.silent) {
+        setLoading(true);
       }
-    } catch {
-      // Ignore malformed localStorage state
-    }
-  }, [tripId]);
+      setError(null);
 
-  const persistPackingState = useCallback(
-    (nextChecked: Record<string, boolean>, nextCustom: string[]) => {
-      if (!tripId || typeof window === 'undefined') return;
       try {
-        window.localStorage.setItem(
-          `roamly_packing_${tripId}`,
-          JSON.stringify({ checked: nextChecked, custom: nextCustom }),
-        );
-      } catch {
-        // Ignore storage quota issues
-      }
-    },
-    [tripId],
-  );
+        const [tripRes, daysRes, budgetRes, staysRes, transitRes] = await Promise.all([
+          apiClient.getTripById(tripId),
+          apiClient.getItineraryDays(tripId),
+          apiClient.getTripBudget(tripId),
+          apiClient.getTripAccommodations(tripId),
+          apiClient.getTripTransportation(tripId),
+        ]);
 
-  const loadTripWorkspace = useCallback(async () => {
-    if (!tripId) return;
-    setLoading(true);
-    setError(null);
+        const fetchedTrip = tripRes.data;
+        const fetchedDays = [...(daysRes.data || [])].sort((a, b) => a.dayNumber - b.dayNumber);
+        setTrip(fetchedTrip);
+        setDays(fetchedDays);
+        setBudget(budgetRes.data);
+        setAccommodations(staysRes.data || []);
+        setTransportationOptions(transitRes.data || []);
+        setNewDayNumber(fetchedDays.length + 1);
+        setNewDayDate(fetchedTrip.startDate);
 
-    try {
-      const [tripRes, daysRes, budgetRes] = await Promise.all([
-        apiClient.getTripById(tripId),
-        apiClient.getItineraryDays(tripId),
-        apiClient.getTripBudget(tripId),
-      ]);
+        if (!hasInitializedTabRef.current) {
+          hasInitializedTabRef.current = true;
+          setActiveTab('travel');
+        }
 
-      const fetchedTrip = tripRes.data;
-      const fetchedDays = [...(daysRes.data || [])].sort((a, b) => a.dayNumber - b.dayNumber);
-      setTrip(fetchedTrip);
-      setDays(fetchedDays);
-      setBudget(budgetRes.data);
-      setNewDayNumber(fetchedDays.length + 1);
-      setNewDayDate(fetchedTrip.startDate);
-
-      if (!hasInitializedTabRef.current) {
-        hasInitializedTabRef.current = true;
-        setActiveTab(fetchedDays.length > 0 ? 'itinerary' : 'overview');
-      }
-
-      const collectedClothing: string[] = [];
-      for (const day of fetchedDays) {
-        const recs = day.weatherSummary?.recommendedClothing;
-        if (Array.isArray(recs)) {
-          for (const item of recs) {
-            if (!collectedClothing.includes(item)) collectedClothing.push(item);
+        const collectedClothing: string[] = [];
+        for (const day of fetchedDays) {
+          const recs = day.weatherSummary?.recommendedClothing;
+          if (Array.isArray(recs)) {
+            for (const item of recs) {
+              if (!collectedClothing.includes(item)) collectedClothing.push(item);
+            }
           }
         }
-      }
-      if (collectedClothing.length > 0) {
-        setPackingList(collectedClothing);
-      }
+        if (collectedClothing.length > 0) {
+          setPackingList(collectedClothing);
+        }
 
-      try {
-        const weatherRes = await apiClient.getWeatherForecast({
-          latitude: fetchedTrip.destination.coordinates.latitude,
-          longitude: fetchedTrip.destination.coordinates.longitude,
-          start_date: fetchedTrip.startDate,
-          end_date: fetchedTrip.endDate,
-        });
-        setWeather(weatherRes.data || []);
-      } catch {
-        setWeather([]);
+        const weatherKey = `${fetchedTrip.destination.coordinates.latitude},${fetchedTrip.destination.coordinates.longitude}:${fetchedTrip.startDate}:${fetchedTrip.endDate}`;
+        if (!(options?.silent && loadedWeatherKeyRef.current === weatherKey)) {
+          try {
+            const weatherRes = await apiClient.getWeatherForecast({
+              latitude: fetchedTrip.destination.coordinates.latitude,
+              longitude: fetchedTrip.destination.coordinates.longitude,
+              start_date: fetchedTrip.startDate,
+              end_date: fetchedTrip.endDate,
+            });
+            setWeather(weatherRes.data || []);
+            loadedWeatherKeyRef.current = weatherKey;
+          } catch {
+            setWeather([]);
+          }
+        }
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Unable to load trip workspace');
+      } finally {
+        setLoading(false);
       }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to load trip workspace');
-    } finally {
-      setLoading(false);
-    }
-  }, [tripId]);
+    },
+    [tripId]
+  );
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
+
+    const syncAuthAndWorkspace = (nextUser: User | null) => {
       if (!active) return;
-      const currentUser = data.session?.user ?? null;
-      setUser(currentUser);
+      setUser((prev) => (prev?.id === nextUser?.id ? prev : nextUser));
       setAuthReady(true);
-      if (currentUser) {
-        void loadTripWorkspace();
+
+      if (nextUser) {
+        const workspaceKey = `${nextUser.id}:${tripId}`;
+        if (loadedWorkspaceKeyRef.current !== workspaceKey) {
+          loadedWorkspaceKeyRef.current = workspaceKey;
+          void loadTripWorkspace();
+        }
       } else {
+        loadedWorkspaceKeyRef.current = null;
         setLoading(false);
       }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      syncAuthAndWorkspace(data.session?.user ?? null);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      const nextUser = session?.user ?? null;
-      setUser(nextUser);
-      setAuthReady(true);
-      if (nextUser) {
-        void loadTripWorkspace();
-      }
+      syncAuthAndWorkspace(session?.user ?? null);
     });
 
     return () => {
       active = false;
       listener.subscription.unsubscribe();
     };
-  }, [loadTripWorkspace]);
+  }, [loadTripWorkspace, tripId]);
 
   const handleGeneratePlan = async () => {
     if (!trip || generating) return;
@@ -308,13 +303,18 @@ export default function TripDetailPage() {
       );
       setDays(sortedDays);
       setBudget(plan.budget_breakdown);
+      if (Array.isArray(plan.accommodations)) {
+        setAccommodations(plan.accommodations);
+      }
+      if (Array.isArray(plan.transportation_options)) {
+        setTransportationOptions(plan.transportation_options);
+      }
       if (Array.isArray(plan.packing_list) && plan.packing_list.length > 0) {
         setPackingList(plan.packing_list);
       }
       setTrip((prev) => (prev ? { ...prev, status: 'planned' } : prev));
-      setActiveTab('itinerary');
       setStatusMessage(
-        `Itinerary updated across ${sortedDays.length} ${
+        `Plan updated across ${sortedDays.length} ${
           sortedDays.length === 1 ? 'day' : 'days'
         }.`,
       );
@@ -327,6 +327,72 @@ export default function TripDetailPage() {
     }
   };
 
+  const handleSelectAccommodation = async (optionId: string) => {
+    if (!trip || selectingStayId) return;
+    setSelectingStayId(optionId);
+    setError(null);
+    try {
+      const res = await apiClient.selectTripAccommodation(trip.id, optionId);
+      setAccommodations(res.data.accommodations);
+      setBudget(res.data.budgetBreakdown);
+      setStatusMessage('Stay selection updated and budget recalculated.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to select stay');
+    } finally {
+      setSelectingStayId(null);
+    }
+  };
+
+  const handleSelectTransportation = async (optionId: string) => {
+    if (!trip || selectingTransitId) return;
+    setSelectingTransitId(optionId);
+    setError(null);
+    try {
+      const res = await apiClient.selectTripTransportation(trip.id, optionId);
+      setTransportationOptions(res.data.transportationOptions);
+      setBudget(res.data.budgetBreakdown);
+      setStatusMessage('Transportation selection updated and budget recalculated.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to select transportation option');
+    } finally {
+      setSelectingTransitId(null);
+    }
+  };
+
+  const handleChangeArrivalTravelMode = async (mode: ArrivalTravelMode) => {
+    if (!trip || switchingTravelMode || generating) return;
+    setSwitchingTravelMode(true);
+    setError(null);
+    try {
+      const updatedPrefs: Record<string, unknown> = {
+        ...(trip.tripPreferences || {}),
+        arrival_travel_mode: mode,
+      };
+      const updatedTripRes = await apiClient.updateTrip(trip.id, {
+        trip_preferences: updatedPrefs,
+      });
+      setTrip(updatedTripRes.data);
+      const pace = typeof updatedPrefs.pace === 'string' ? updatedPrefs.pace : 'balanced';
+      const plan = await runTripPlanWithProgress(trip.id, {
+        preferences: { ...updatedPrefs, pace },
+        onEvent: (ev) => setPlanningEvents((prev) => [...prev, ev]),
+      });
+      if (Array.isArray(plan.accommodations)) setAccommodations(plan.accommodations);
+      if (Array.isArray(plan.transportation_options)) {
+        setTransportationOptions(plan.transportation_options);
+      }
+      if (Array.isArray(plan.itinerary_days)) {
+        setDays([...plan.itinerary_days].sort((a, b) => a.dayNumber - b.dayNumber));
+      }
+      setBudget(plan.budget_breakdown);
+      setStatusMessage(`Switched travel options to ${mode} mode.`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to switch travel mode');
+    } finally {
+      setSwitchingTravelMode(false);
+    }
+  };
+
   const openEditTripModal = () => {
     if (!trip) return;
     setTripEditTitle(trip.title);
@@ -335,6 +401,14 @@ export default function TripDetailPage() {
     setTripEditEndDate(trip.endDate);
     setTripEditPartySize(String(trip.partySize));
     setTripEditBudget(trip.totalBudget ? String(trip.totalBudget.amount) : '');
+    setTripEditOriginCity(trip.origin?.city || '');
+    setTripEditOriginCountry(trip.origin?.country || '');
+    const savedMode = String(trip.tripPreferences?.arrival_travel_mode || 'flight');
+    setTripEditTravelMode(
+      (['flight', 'drive', 'train', 'bus', 'auto'].includes(savedMode)
+        ? savedMode
+        : 'flight') as ArrivalTravelMode,
+    );
     setEditTripOpen(true);
   };
 
@@ -351,7 +425,13 @@ export default function TripDetailPage() {
         description: tripEditDescription.trim() || undefined,
         start_date: tripEditStartDate || trip.startDate,
         end_date: tripEditEndDate || trip.endDate,
+        origin_city: tripEditOriginCity.trim() || undefined,
+        origin_country: tripEditOriginCountry.trim() || undefined,
         party_size: partyNum,
+        trip_preferences: {
+          ...(trip.tripPreferences || {}),
+          arrival_travel_mode: tripEditTravelMode,
+        },
         total_budget:
           budgetNum !== undefined && Number.isFinite(budgetNum) && budgetNum > 0
             ? budgetNum
@@ -359,7 +439,7 @@ export default function TripDetailPage() {
       });
       setEditTripOpen(false);
       setStatusMessage('Trip details saved.');
-      await loadTripWorkspace();
+      await loadTripWorkspace({ silent: true });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Unable to save trip updates');
     } finally {
@@ -576,37 +656,6 @@ export default function TripDetailPage() {
     }
   };
 
-  const combinedPackingItems = useMemo(() => {
-    const items = new Set<string>(packingList);
-    for (const dayWeather of weather) {
-      for (const rec of dayWeather.clothing_recommendations || []) {
-        items.add(rec);
-      }
-    }
-    for (const custom of customPackingItems) {
-      items.add(custom);
-    }
-    return Array.from(items);
-  }, [packingList, weather, customPackingItems]);
-
-  const handleTogglePackingItem = (item: string) => {
-    const next = { ...checkedPacking, [item]: !checkedPacking[item] };
-    setCheckedPacking(next);
-    persistPackingState(next, customPackingItems);
-  };
-
-  const handleAddCustomPackingItem = (e: FormEvent) => {
-    e.preventDefault();
-    const cleaned = newPackingInput.trim();
-    if (!cleaned) return;
-    if (!combinedPackingItems.includes(cleaned)) {
-      const nextCustom = [...customPackingItems, cleaned];
-      setCustomPackingItems(nextCustom);
-      persistPackingState(checkedPacking, nextCustom);
-    }
-    setNewPackingInput('');
-  };
-
   const filteredItineraryDays = useMemo(() => {
     if (selectedMapDayId === 'all') return days;
     return days.filter((d) => d.id === selectedMapDayId);
@@ -673,7 +722,7 @@ export default function TripDetailPage() {
         <ErrorState
           title="Trip workspace unavailable"
           message={error || 'We could not find that trip in your workspace.'}
-          onRetry={loadTripWorkspace}
+          onRetry={() => void loadTripWorkspace()}
         />
       </div>
     );
@@ -806,7 +855,7 @@ export default function TripDetailPage() {
       )}
 
       {/* Alerts */}
-      {error && <ErrorState message={error} onRetry={loadTripWorkspace} />}
+      {error && <ErrorState message={error} onRetry={() => void loadTripWorkspace()} />}
       {statusMessage && (
         <div className="rounded-2xl border border-[#C6E5D7] bg-[#EAF5F0] px-4 py-3 text-xs sm:text-sm text-[#0B4633] flex items-center justify-between gap-2">
           <span className="font-medium flex items-center gap-2">
@@ -823,15 +872,86 @@ export default function TripDetailPage() {
         </div>
       )}
 
-      {/* 4-Tab Contextual Navigation */}
+      {/* Compact Trip Overview Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('travel')}
+          className="text-left rounded-2xl border border-[#E8E4DD] bg-white px-4 py-3 hover:border-[#CFC7BA] transition-colors"
+        >
+          <div className="text-[11px] uppercase tracking-wider text-[#7A7E87] flex items-center gap-1">
+            <Plane className="w-3 h-3 text-[#0F5C43]" />
+            Travel
+          </div>
+          <div className="font-display text-sm font-semibold text-[#16181D] truncate mt-0.5">
+            {transportationOptions.find(
+              (o) =>
+                o.selected &&
+                (o.provenanceMetadata?.travelScope ||
+                  o.provenanceMetadata?.travel_scope ||
+                  'arrival_departure') === 'arrival_departure',
+            )?.carrierOrProvider ||
+              (trip.origin?.city ? `From ${trip.origin.city}` : 'Choose travel mode')}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('stays')}
+          className="text-left rounded-2xl border border-[#E8E4DD] bg-white px-4 py-3 hover:border-[#CFC7BA] transition-colors"
+        >
+          <div className="text-[11px] uppercase tracking-wider text-[#7A7E87] flex items-center gap-1">
+            <Bed className="w-3 h-3 text-[#0F5C43]" />
+            Stay
+          </div>
+          <div className="font-display text-sm font-semibold text-[#16181D] truncate mt-0.5">
+            {accommodations.find((s) => s.selected)?.name || 'Pick a neighborhood stay'}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('itinerary')}
+          className="text-left rounded-2xl border border-[#E8E4DD] bg-white px-4 py-3 hover:border-[#CFC7BA] transition-colors"
+        >
+          <div className="text-[11px] uppercase tracking-wider text-[#7A7E87] flex items-center gap-1">
+            <Calendar className="w-3 h-3 text-[#0F5C43]" />
+            Itinerary
+          </div>
+          <div className="font-display text-sm font-semibold text-[#16181D] truncate mt-0.5">
+            {days.length > 0
+              ? `${days.length}d · ${totalStopsCount} stops (${pinnedStopsCount} pinned)`
+              : 'Ready to craft'}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('budget')}
+          className="text-left rounded-2xl border border-[#E8E4DD] bg-white px-4 py-3 hover:border-[#CFC7BA] transition-colors"
+        >
+          <div className="text-[11px] uppercase tracking-wider text-[#7A7E87] flex items-center gap-1">
+            <Wallet className="w-3 h-3 text-[#0F5C43]" />
+            Estimated Total
+          </div>
+          <div className="font-display text-sm font-semibold text-[#0F5C43] tabular-nums truncate mt-0.5">
+            {budget ? formatMoney(budget.totalEstimatedCost) : '—'}
+            {trip.totalBudget ? ` / ${formatMoney(trip.totalBudget)}` : ''}
+          </div>
+        </button>
+      </div>
+
+      {/* 6-Tab Contextual Navigation: Travel -> Stays -> Itinerary -> Packing -> Inspiration -> Budget */}
       <div className="glass-nav rounded-2xl border border-[#E8E4DD] p-1.5 flex items-center justify-between gap-2 overflow-x-auto">
         <div className="flex items-center gap-1">
           {(
             [
-              { id: 'overview', label: 'Overview' },
+              { id: 'travel', label: 'Travel' },
+              { id: 'stays', label: 'Stays' },
               { id: 'itinerary', label: `Itinerary (${days.length}d)` },
+              { id: 'packing', label: 'Packing' },
               { id: 'inspiration', label: 'Inspiration' },
-              { id: 'logistics', label: 'Logistics & Budget' },
+              { id: 'budget', label: 'Budget' },
             ] as const
           ).map((tab) => (
             <button
@@ -863,101 +983,42 @@ export default function TripDetailPage() {
         )}
       </div>
 
-      {/* TAB 1: OVERVIEW */}
-      {activeTab === 'overview' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Itinerary Status</CardDescription>
-                <CardTitle className="text-2xl">
-                  {days.length > 0 ? `${days.length} Days Mapped` : 'Ready to Craft'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-[#5C616B]">
-                {totalStopsCount > 0
-                  ? `${totalStopsCount} scheduled stops (${pinnedStopsCount} pinned)`
-                  : 'Generate a balanced plan or add your favorite places manually.'}
-              </CardContent>
-            </Card>
+      {/* TAB 1: TRAVEL (Arrival & Departure + Internal Local Mobility) */}
+      {activeTab === 'travel' && (
+        <TripTravelPanel
+          destinationName={trip.destination.name}
+          originName={trip.origin?.city}
+          originCoordinates={trip.origin?.coordinates}
+          destinationCoordinates={trip.destination.coordinates}
+          startDate={trip.startDate}
+          endDate={trip.endDate}
+          arrivalTravelMode={
+            (['flight', 'drive', 'train', 'bus', 'auto'].includes(
+              String(trip.tripPreferences?.arrival_travel_mode || ''),
+            )
+              ? String(trip.tripPreferences?.arrival_travel_mode)
+              : 'flight') as ArrivalTravelMode
+          }
+          switchingMode={switchingTravelMode}
+          transportationOptions={transportationOptions}
+          selectingTransitId={selectingTransitId}
+          onChangeArrivalTravelMode={handleChangeArrivalTravelMode}
+          onSelectTransportation={handleSelectTransportation}
+          onGeneratePlan={handleGeneratePlan}
+          onEditOrigin={openEditTripModal}
+        />
+      )}
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Estimated Spend</CardDescription>
-                <CardTitle className="text-2xl text-[#0F5C43] tabular-nums">
-                  {budget ? formatMoney(budget.totalEstimatedCost) : '—'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-[#5C616B]">
-                {budget
-                  ? `Remaining buffer: ${formatMoney(budget.remainingEstimatedBudget)}`
-                  : 'Calculated once stops are added.'}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Forecast Window</CardDescription>
-                <CardTitle className="text-2xl">
-                  {weather.length > 0
-                    ? `${Math.round(weather[0].temp_max_celsius)}° / ${Math.round(
-                        weather[0].temp_min_celsius,
-                      )}°C`
-                    : 'Seasonal'}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-[#5C616B]">
-                {weather.length > 0
-                  ? `${weather[0].weather_condition} (${
-                      weather[0].is_estimate ? 'seasonal guide' : 'live Open-Meteo'
-                    })`
-                  : 'Open Logistics & Budget for forecast details.'}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Origin & Party</CardDescription>
-                <CardTitle className="text-xl truncate">
-                  {trip.origin?.city ? `From ${trip.origin.city}` : `${trip.partySize} Travelers`}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-[#5C616B]">
-                {trip.partySize} {trip.partySize === 1 ? 'adult' : 'people'}
-                {trip.childrenCount ? ` · ${trip.childrenCount} children` : ''}
-              </CardContent>
-            </Card>
-          </div>
-
-          {trip.description && (
-            <Card>
-              <CardContent className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1 max-w-2xl">
-                  <h2 className="font-display text-lg font-semibold text-[#16181D]">
-                    Trip Brief
-                  </h2>
-                  <p className="text-sm text-[#5C616B] leading-relaxed">{trip.description}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {days.length === 0 ? (
-                    <Button onClick={handleGeneratePlan} disabled={generating} className="gap-1.5">
-                      <Sparkles className="w-4 h-4" />
-                      Build Full Itinerary
-                    </Button>
-                  ) : (
-                    <Button onClick={() => setActiveTab('itinerary')} className="gap-1.5">
-                      Open Daily Itinerary
-                      <ArrowRight className="w-4 h-4" />
-                    </Button>
-                  )}
-                  <Button variant="outline" onClick={() => setActiveTab('inspiration')}>
-                    Add Video / Photo Inspiration
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </div>
+      {/* TAB 2: STAYS */}
+      {activeTab === 'stays' && (
+        <TripStaysPanel
+          destinationName={trip.destination.name}
+          accommodations={accommodations}
+          budget={budget}
+          selectingStayId={selectingStayId}
+          onSelectAccommodation={handleSelectAccommodation}
+          onGeneratePlan={handleGeneratePlan}
+        />
       )}
 
       {/* TAB 2: ITINERARY + STICKY ROUTE MAP */}
@@ -1439,19 +1500,29 @@ export default function TripDetailPage() {
         </div>
       )}
 
-      {/* TAB 3: INSPIRATION */}
+      {/* TAB 4: PACKING */}
+      {activeTab === 'packing' && (
+        <TripPackingPanel
+          tripId={trip.id}
+          destinationName={trip.destination.name}
+          weatherClothingItems={packingList}
+          weather={weather}
+        />
+      )}
+
+      {/* TAB 5: INSPIRATION */}
       {activeTab === 'inspiration' && (
         <InspirationPanel
           tripId={trip.id}
           cityHint={trip.destination.name}
           tripDaysCount={Math.max(days.length, dayDuration)}
-          onTripUpdated={loadTripWorkspace}
+          onTripUpdated={() => loadTripWorkspace({ silent: true })}
           onJumpToItinerary={() => setActiveTab('itinerary')}
         />
       )}
 
-      {/* TAB 4: LOGISTICS & BUDGET */}
-      {activeTab === 'logistics' && (
+      {/* TAB 6: BUDGET */}
+      {activeTab === 'budget' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Budget Breakdown */}
           <div className="lg:col-span-7 space-y-6">
@@ -1556,13 +1627,18 @@ export default function TripDetailPage() {
                 )}
               </CardContent>
             </Card>
+          </div>
 
-            {/* Preferences Summary */}
+          {/* Right 5 Cols: Preferences & Trip Style */}
+          <div className="lg:col-span-5 space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg">Trip Style &amp; Preferences</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 text-xs">
+                {trip.description && (
+                  <p className="text-xs text-[#5C616B] leading-relaxed">{trip.description}</p>
+                )}
                 {tripInterests.length > 0 && (
                   <div className="space-y-1.5">
                     <span className="font-semibold text-[#5C616B]">Interests</span>
@@ -1597,114 +1673,6 @@ export default function TripDetailPage() {
                         </Badge>
                       ))}
                     </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Right: Weather + Interactive Packing Checklist */}
-          <div className="lg:col-span-5 space-y-6">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <CloudSun className="w-5 h-5 text-[#C86D3B]" />
-                    Weather Forecast
-                  </CardTitle>
-                  {weather.some((w) => w.is_estimate) ? (
-                    <Badge variant="secondary" className="text-[10px]">
-                      Seasonal norm
-                    </Badge>
-                  ) : weather.length > 0 ? (
-                    <Badge variant="success" className="text-[10px]">
-                      Live Open-Meteo
-                    </Badge>
-                  ) : null}
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-2.5">
-                {weather.length === 0 ? (
-                  <p className="text-xs text-[#5C616B]">
-                    Forecast windows populate closer to departure dates or inside generated days.
-                  </p>
-                ) : (
-                  weather.slice(0, 7).map((w) => (
-                    <div
-                      key={w.forecast_date}
-                      className="rounded-xl bg-[#FAF8F5] border border-[#E8E4DD] px-3 py-2 flex items-center justify-between text-xs"
-                    >
-                      <div>
-                        <div className="font-semibold text-[#16181D]">{w.forecast_date}</div>
-                        <div className="text-[#5C616B]">{w.weather_condition}</div>
-                      </div>
-                      <div className="text-right tabular-nums">
-                        <div className="font-semibold text-[#16181D]">
-                          {Math.round(w.temp_max_celsius)}° / {Math.round(w.temp_min_celsius)}°C
-                        </div>
-                        <div className="text-[11px] text-[#5C616B]">
-                          Rain {w.precipitation_probability}% · UV {w.uv_index}
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <Briefcase className="w-5 h-5 text-[#0F5C43]" />
-                  Packing Checklist
-                </CardTitle>
-                <CardDescription>
-                  Tailored to local weather &amp; your itinerary. Saved automatically on this device.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <form onSubmit={handleAddCustomPackingItem} className="flex items-center gap-2">
-                  <Input
-                    value={newPackingInput}
-                    onChange={(e) => setNewPackingInput(e.target.value)}
-                    placeholder="Add personal item..."
-                    className="h-9 text-xs flex-1"
-                  />
-                  <Button type="submit" size="sm" variant="outline" className="h-9">
-                    Add
-                  </Button>
-                </form>
-
-                {combinedPackingItems.length === 0 ? (
-                  <p className="text-xs text-[#5C616B] py-2">
-                    Generate your plan or add personal essentials above to start checking items off.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[#F0ECE5] rounded-xl border border-[#E8E4DD] overflow-hidden">
-                    {combinedPackingItems.map((item) => {
-                      const done = Boolean(checkedPacking[item]);
-                      return (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => handleTogglePackingItem(item)}
-                          className="w-full px-3.5 py-2.5 flex items-center gap-3 text-left text-xs bg-white hover:bg-[#FAF8F5] transition-colors"
-                        >
-                          <span
-                            className={`h-4 w-4 rounded border flex items-center justify-center shrink-0 ${
-                              done
-                                ? 'bg-[#0F5C43] border-[#0F5C43] text-white'
-                                : 'border-[#CFC7BA] bg-white'
-                            }`}
-                          >
-                            {done && <Check className="w-3 h-3" />}
-                          </span>
-                          <span className={done ? 'line-through text-[#8B8E94]' : 'text-[#16181D]'}>
-                            {item}
-                          </span>
-                        </button>
-                      );
-                    })}
                   </div>
                 )}
               </CardContent>
@@ -1792,6 +1760,37 @@ export default function TripDetailPage() {
                 onChange={(e) => setTripEditBudget(e.target.value)}
               />
             </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <span className="text-xs font-semibold text-[#5C616B]">Departure City</span>
+              <Input
+                value={tripEditOriginCity}
+                onChange={(e) => setTripEditOriginCity(e.target.value)}
+                placeholder="e.g. Chicago"
+              />
+            </div>
+            <div className="space-y-1">
+              <span className="text-xs font-semibold text-[#5C616B]">Departure Country</span>
+              <Input
+                value={tripEditOriginCountry}
+                onChange={(e) => setTripEditOriginCountry(e.target.value)}
+                placeholder="e.g. United States"
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-semibold text-[#5C616B]">Initial Travel Mode</span>
+            <Select
+              value={tripEditTravelMode}
+              onChange={(e) => setTripEditTravelMode(e.target.value as ArrivalTravelMode)}
+            >
+              <option value="flight">Flying (Round-trip flights)</option>
+              <option value="drive">Driving (Road trip &amp; route map)</option>
+              <option value="train">Train / Rail</option>
+              <option value="bus">Bus / Coach</option>
+              <option value="auto">Flexible</option>
+            </Select>
           </div>
           <div className="space-y-1">
             <span className="text-xs font-semibold text-[#5C616B]">Notes</span>

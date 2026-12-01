@@ -4,9 +4,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.core.security import get_current_user
 from app.models.user import User
+from app.services.logistics_service import LogisticsService
 from app.services.trip_service import TripService
-from app.services.budget_service import BudgetService
 from app.schemas.common import ApiResponseEnvelope
+from app.schemas.itinerary import (
+    AccommodationOptionResponse,
+    AccommodationSelectionResponse,
+    TransportationOptionResponse,
+    TransportationSelectionResponse,
+)
 from app.schemas.trip import TripCreateRequest, TripUpdateRequest, TripResponse
 from app.schemas.budget import BudgetBreakdownSchema
 
@@ -76,28 +82,63 @@ async def get_trip_budget(
 ):
     service = TripService(db)
     trip = await service.get_trip_model(trip_id, user_id=current_user.id)
-
-    # Aggregate activity estimates by category
-    category_estimates: Dict[str, float] = {}
-    if trip.itinerary_days:
-        for day in trip.itinerary_days:
-            for act in day.activities:
-                if act.estimated_cost_amount is not None:
-                    cat = act.category.lower()
-                    if cat in ("flight", "transit", "train", "bus", "transportation", "drive"):
-                        key = "transportation"
-                    elif cat in ("hotel", "lodging", "stay", "hostel", "airbnb"):
-                        key = "lodging"
-                    elif cat in ("dining", "food", "restaurant", "cafe", "meal"):
-                        key = "dining"
-                    else:
-                        key = "activities"
-                    category_estimates[key] = category_estimates.get(key, 0.0) + act.estimated_cost_amount
-
-    budget = BudgetService.calculate_breakdown(
-        trip_id=trip.id,
-        currency=trip.total_budget_currency if trip.total_budget_currency else "USD",
-        total_budget=trip.total_budget_amount if trip.total_budget_amount else 0.0,
-        category_estimates=category_estimates,
-    )
+    budget = LogisticsService.compute_trip_budget(trip)
     return ApiResponseEnvelope(data=budget)
+
+
+@router.get(
+    "/{trip_id}/accommodations",
+    response_model=ApiResponseEnvelope[List[AccommodationOptionResponse]],
+)
+async def list_trip_accommodations(
+    trip_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    items = await LogisticsService(db).list_accommodations(trip_id, user_id=current_user.id)
+    return ApiResponseEnvelope(data=items)
+
+
+@router.post(
+    "/{trip_id}/accommodations/{option_id}/select",
+    response_model=ApiResponseEnvelope[AccommodationSelectionResponse],
+)
+async def select_trip_accommodation(
+    trip_id: str,
+    option_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await LogisticsService(db).select_accommodation(
+        trip_id, option_id, user_id=current_user.id
+    )
+    return ApiResponseEnvelope(data=result)
+
+
+@router.get(
+    "/{trip_id}/transportation",
+    response_model=ApiResponseEnvelope[List[TransportationOptionResponse]],
+)
+async def list_trip_transportation(
+    trip_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    items = await LogisticsService(db).list_transportation(trip_id, user_id=current_user.id)
+    return ApiResponseEnvelope(data=items)
+
+
+@router.post(
+    "/{trip_id}/transportation/{option_id}/select",
+    response_model=ApiResponseEnvelope[TransportationSelectionResponse],
+)
+async def select_trip_transportation(
+    trip_id: str,
+    option_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await LogisticsService(db).select_transportation(
+        trip_id, option_id, user_id=current_user.id
+    )
+    return ApiResponseEnvelope(data=result)

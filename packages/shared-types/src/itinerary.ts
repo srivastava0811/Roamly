@@ -32,7 +32,7 @@ export interface AccommodationOption {
   id: string;
   tripId: string;
   name: string;
-  type: AccommodationType;
+  type: AccommodationType | string;
   checkInDate: string;
   checkOutDate: string;
   address: string;
@@ -40,27 +40,30 @@ export interface AccommodationOption {
   pricePerNight: Money;
   totalPrice: Money;
   selected: boolean;
-  rating?: number;
+  rating?: number | null;
   amenities: string[];
-  bookingUrl?: string;
-  provenance: ProvenanceMetadata;
+  bookingUrl?: string | null;
+  provenance?: ProvenanceMetadata;
+  provenanceMetadata?: Record<string, unknown>;
 }
 
 export interface TransportationOption {
   id: string;
   tripId: string;
-  mode: TransportMode;
+  mode: TransportMode | string;
   departureTime: string; // ISO 8601
   arrivalTime: string; // ISO 8601
   originName: string;
   originCoordinates?: Coordinates;
   destinationName: string;
   destinationCoordinates?: Coordinates;
-  carrierOrProvider?: string;
+  carrierOrProvider?: string | null;
   estimatedCost: Money;
   selected: boolean;
   carbonEmissionKg?: number;
-  provenance: ProvenanceMetadata;
+  bookingUrl?: string | null;
+  provenance?: ProvenanceMetadata;
+  provenanceMetadata?: Record<string, unknown>;
 }
 
 export interface ItineraryDay {

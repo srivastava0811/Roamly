@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import {
   AlertCircle,
+  Bed,
   CalendarCheck2,
   CheckCircle2,
   ChevronDown,
@@ -11,6 +12,7 @@ import {
   Compass,
   Loader2,
   RefreshCw,
+  Train,
   Wallet,
 } from 'lucide-react';
 import { TripPlanGenerationResponse } from '@roamly/api-client';
@@ -19,7 +21,12 @@ import { apiClient } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-export type PlanningStepKey = 'weather' | 'itinerary' | 'budget';
+export type PlanningStepKey =
+  | 'weather'
+  | 'accommodation'
+  | 'transportation'
+  | 'itinerary'
+  | 'budget';
 
 interface TravelerMilestone {
   key: PlanningStepKey;
@@ -31,20 +38,32 @@ interface TravelerMilestone {
 const TRAVELER_MILESTONES: TravelerMilestone[] = [
   {
     key: 'weather',
-    title: 'Checking forecast & packing rhythm',
-    subtitle: 'Aligning indoor and outdoor moments with local conditions',
+    title: 'Checking destination & local forecast',
+    subtitle: 'Grounding highlights, weather conditions, and wardrobe essentials',
     Icon: CloudSun,
   },
   {
+    key: 'accommodation',
+    title: 'Comparing stays & neighborhood options',
+    subtitle: 'Calibrating nightly hotel and apartment estimates to your budget',
+    Icon: Bed,
+  },
+  {
+    key: 'transportation',
+    title: 'Estimating arrival & local transit',
+    subtitle: 'Sizing route fares and local mobility options for your group',
+    Icon: Train,
+  },
+  {
     key: 'itinerary',
-    title: 'Curating stops & pacing each day',
+    title: 'Curating daily stops & pacing',
     subtitle: 'Balancing dining, rest windows, highlights, and pinned spots',
     Icon: Compass,
   },
   {
     key: 'budget',
-    title: 'Balancing budget & saving workspace',
-    subtitle: 'Organizing category totals, timing, and daily costs',
+    title: 'Balancing total budget & saving workspace',
+    subtitle: 'Combining stays, transit, and activities into one deterministic total',
     Icon: Wallet,
   },
 ];
@@ -52,8 +71,21 @@ const TRAVELER_MILESTONES: TravelerMilestone[] = [
 function mapEventToMilestone(event: AgentEvent): PlanningStepKey {
   const stage = (event.stageName || '').toLowerCase();
   const role = (event.agentRole || '').toLowerCase();
-  if (stage.includes('weather') || role.includes('weather')) {
+  if (
+    stage.includes('weather') ||
+    stage.includes('destination') ||
+    stage.includes('planning_started') ||
+    role.includes('weather') ||
+    role === 'destination_discovery' ||
+    role === 'orchestrator'
+  ) {
     return 'weather';
+  }
+  if (stage.includes('accommodation') || role === 'accommodation') {
+    return 'accommodation';
+  }
+  if (stage.includes('transportation') || role === 'transportation') {
+    return 'transportation';
   }
   if (stage.includes('budget') || stage.includes('persist') || role === 'budget') {
     return 'budget';
@@ -84,6 +116,8 @@ export function PlanningProgress({
 
   const stepStates: Record<PlanningStepKey, 'pending' | 'active' | 'done' | 'failed'> = {
     weather: 'pending',
+    accommodation: 'pending',
+    transportation: 'pending',
     itinerary: 'pending',
     budget: 'pending',
   };
@@ -101,19 +135,28 @@ export function PlanningProgress({
     }
   }
 
-  // Ensure monotonic clarity: if itinerary started, weather is already active or done
-  if (isRunning && events.length === 0) {
-    stepStates.weather = 'active';
-  }
-  if (stepStates.itinerary === 'active' || stepStates.itinerary === 'done') {
-    if (stepStates.weather === 'pending' || stepStates.weather === 'active') {
-      stepStates.weather = 'done';
+  // Ensure monotonic clarity along ordered workflow milestones
+  const order: PlanningStepKey[] = [
+    'weather',
+    'accommodation',
+    'transportation',
+    'itinerary',
+    'budget',
+  ];
+  let highestReached = -1;
+  order.forEach((key, idx) => {
+    if (stepStates[key] !== 'pending') {
+      highestReached = idx;
     }
-  }
-  if (stepStates.budget === 'active' || stepStates.budget === 'done') {
-    stepStates.weather = 'done';
-    if (stepStates.itinerary !== 'failed') {
-      stepStates.itinerary = 'done';
+  });
+  if (isRunning && highestReached === -1) {
+    stepStates.weather = 'active';
+  } else {
+    for (let i = 0; i < highestReached; i += 1) {
+      const k = order[i];
+      if (stepStates[k] === 'pending' || stepStates[k] === 'active') {
+        stepStates[k] = 'done';
+      }
     }
   }
 
@@ -163,7 +206,7 @@ export function PlanningProgress({
       </div>
 
       {/* Traveler Milestones */}
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {TRAVELER_MILESTONES.map((milestone) => {
           const state = stepStates[milestone.key];
           const StepIcon = milestone.Icon;
@@ -280,8 +323,8 @@ export function PlanningProgress({
 }
 
 /**
- * Coordinates SSE progress streaming alongside `generateTripPlan` so callers get
- * live traveler milestones without duplicating EventSource lifecycle handling.
+ * Coordinates authenticated SSE progress streaming alongside `generateTripPlan`
+ * so callers receive live traveler milestones.
  */
 export async function runTripPlanWithProgress(
   tripId: string,
@@ -303,8 +346,9 @@ export async function runTripPlanWithProgress(
         options.onEvent(ev);
       },
       () => {
-        // SSE may close cleanly or drop if behind a buffer; the POST promise carries authoritative result.
-      }
+        // SSE may close cleanly or disconnect; the POST call returns the authoritative result.
+      },
+      tripId
     );
   } catch {
     unsubscribe = null;

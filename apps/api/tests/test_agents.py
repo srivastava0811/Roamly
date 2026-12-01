@@ -13,10 +13,15 @@ async def test_list_available_agents(client: AsyncClient):
     data = resp.json()["data"]
     assert isinstance(data, list)
     roles = {agent["role"] for agent in data}
+    assert len(roles) == 8
     assert "orchestrator" in roles
+    assert "destination_discovery" in roles
+    assert "transportation" in roles
+    assert "accommodation" in roles
     assert "itinerary_routing" in roles
     assert "budget" in roles
     assert "weather_wardrobe" in roles
+    assert "group_coordination" in roles
 
 
 @pytest.mark.asyncio
@@ -33,6 +38,8 @@ async def test_generate_trip_plan_end_to_end(client: AsyncClient, auth_headers: 
             "end_date": end.isoformat(),
             "destination_city": "Tokyo",
             "destination_country": "Japan",
+            "origin_city": "San Francisco",
+            "origin_country": "United States",
             "party_size": 2,
             "currency": "USD",
             "total_budget": 2400.0,
@@ -57,7 +64,7 @@ async def test_generate_trip_plan_end_to_end(client: AsyncClient, auth_headers: 
     assert len(plan_data["itinerary_days"]) == 3
     assert len(plan_data["packing_list"]) >= 1
 
-    # Verify day dates and persisted activities (morning + dining + afternoon + café/rest break)
+    # Verify day dates and persisted activities (morning + dining + afternoon + cafe/rest break)
     for idx, day in enumerate(plan_data["itinerary_days"]):
         assert day["day_number"] == idx + 1
         assert day["date"] == (start + timedelta(days=idx)).isoformat()
@@ -66,9 +73,42 @@ async def test_generate_trip_plan_end_to_end(client: AsyncClient, auth_headers: 
         assert any(a["category"] == "relaxation" for a in day["activities"])
         assert day["daily_estimated_cost"]["amount"] == 102.0  # 25 + 35 + 30 + 12 per day
 
-    # Verify deterministic budget breakdown reflects 3 days * 102 = 306.0
+    # Verify persisted accommodations and split arrival_departure + local_transit options
+    accommodations = plan_data["accommodations"]
+    transportation_options = plan_data["transportation_options"]
+    assert len(accommodations) == 3
+
+    arrival_opts = [
+        t
+        for t in transportation_options
+        if t["provenance_metadata"].get("travel_scope") == "arrival_departure"
+    ]
+    local_opts = [
+        t
+        for t in transportation_options
+        if t["provenance_metadata"].get("travel_scope") == "local_transit"
+    ]
+    assert len(arrival_opts) == 3
+    assert len(local_opts) == 3
+
+    selected_stay = next(s for s in accommodations if s["selected"])
+    selected_arrival = next(t for t in arrival_opts if t["selected"])
+    selected_local = next(t for t in local_opts if t["selected"])
+    assert selected_arrival["provenance_metadata"]["round_trip"] is True
+    assert "outbound_leg" in selected_arrival["provenance_metadata"]
+    assert "return_leg" in selected_arrival["provenance_metadata"]
+    assert "local_guide" in selected_local["provenance_metadata"]
+
+    # Verify deterministic budget reflects activities (306.0) + selected stay + selected arrival + selected local
+    expected_total = round(
+        306.0
+        + selected_stay["total_price"]["amount"]
+        + selected_arrival["estimated_cost"]["amount"]
+        + selected_local["estimated_cost"]["amount"],
+        2,
+    )
     budget = plan_data["budget_breakdown"]
-    assert budget["total_estimated_cost"]["amount"] == 306.0
+    assert budget["total_estimated_cost"]["amount"] == expected_total
     assert budget["deterministic_checksum"]
 
     # Verify trip status transitioned to "planned"
@@ -88,15 +128,192 @@ async def test_generate_trip_plan_end_to_end(client: AsyncClient, auth_headers: 
     run_data = run_resp.json()["data"]
     assert run_data["status"] == "completed"
     assert run_data["output_payload"]["days_generated"] == 3
+    assert run_data["output_payload"]["accommodations_count"] == 3
+    assert run_data["output_payload"]["transportation_count"] == 6
 
     events_resp = await client.get(f"/api/v1/agents/runs/{run_id}/events", headers=auth_headers)
     assert events_resp.status_code == 200
     events = events_resp.json()["data"]
-    assert len(events) == 4
-    stages = [ev["stage_name"] for ev in events]
-    assert "weather_grounding" in stages
-    assert "itinerary_synthesis" in stages
-    assert "budget_and_persistence" in stages
+    assert len(events) == 8
+    stages = {ev["stage_name"] for ev in events}
+    assert {
+        "planning_started",
+        "destination_grounding",
+        "weather_grounding",
+        "accommodation_grounding",
+        "transportation_grounding",
+        "itinerary_synthesis",
+        "budget_and_persistence",
+    }.issubset(stages)
+
+
+@pytest.mark.asyncio
+async def test_select_accommodation_and_transportation_updates_budget(
+    client: AsyncClient, auth_headers: dict, other_user_headers: dict
+):
+    create_resp = await client.post(
+        "/api/v1/trips",
+        json={
+            "title": "Kyoto Spring Escape",
+            "start_date": "2026-04-10",
+            "end_date": "2026-04-12",
+            "destination_city": "Kyoto",
+            "destination_country": "Japan",
+            "origin_city": "Tokyo",
+            "origin_country": "Japan",
+            "party_size": 2,
+            "currency": "USD",
+            "total_budget": 3000.0,
+        },
+        headers=auth_headers,
+    )
+    assert create_resp.status_code == 201
+    trip_id = create_resp.json()["data"]["id"]
+
+    plan_resp = await client.post(f"/api/v1/agents/trips/{trip_id}/plan", headers=auth_headers)
+    assert plan_resp.status_code == 200
+
+    # List stays and switch to an unselected option
+    stays_resp = await client.get(f"/api/v1/trips/{trip_id}/accommodations", headers=auth_headers)
+    assert stays_resp.status_code == 200
+    stays = stays_resp.json()["data"]
+    alt_stay = next(s for s in stays if not s["selected"])
+
+    select_stay_resp = await client.post(
+        f"/api/v1/trips/{trip_id}/accommodations/{alt_stay['id']}/select",
+        headers=auth_headers,
+    )
+    assert select_stay_resp.status_code == 200
+    sel_stay_data = select_stay_resp.json()["data"]
+    assert sel_stay_data["selected_id"] == alt_stay["id"]
+    lodging_cat = next(
+        c for c in sel_stay_data["budget_breakdown"]["categories"] if c["category"] == "lodging"
+    )
+    assert lodging_cat["estimated_spent"]["amount"] == alt_stay["total_price"]["amount"]
+
+    # List transportation options and switch local_transit WITHOUT clearing arrival_departure
+    transit_resp = await client.get(f"/api/v1/trips/{trip_id}/transportation", headers=auth_headers)
+    assert transit_resp.status_code == 200
+    transits = transit_resp.json()["data"]
+
+    selected_arrival = next(
+        t
+        for t in transits
+        if t["selected"]
+        and t["provenance_metadata"].get("travel_scope") == "arrival_departure"
+    )
+    alt_local = next(
+        t
+        for t in transits
+        if (not t["selected"])
+        and t["provenance_metadata"].get("travel_scope") == "local_transit"
+    )
+
+    select_local_resp = await client.post(
+        f"/api/v1/trips/{trip_id}/transportation/{alt_local['id']}/select",
+        headers=auth_headers,
+    )
+    assert select_local_resp.status_code == 200
+    sel_local_data = select_local_resp.json()["data"]
+    assert sel_local_data["selected_id"] == alt_local["id"]
+
+    updated_transits = sel_local_data["transportation_options"]
+    assert any(t["id"] == selected_arrival["id"] and t["selected"] for t in updated_transits)
+    assert any(t["id"] == alt_local["id"] and t["selected"] for t in updated_transits)
+
+    transit_cat = next(
+        c
+        for c in sel_local_data["budget_breakdown"]["categories"]
+        if c["category"] == "transportation"
+    )
+    expected_transport_sum = round(
+        selected_arrival["estimated_cost"]["amount"] + alt_local["estimated_cost"]["amount"], 2
+    )
+    assert transit_cat["estimated_spent"]["amount"] == expected_transport_sum
+
+    # Verify cross-user isolation on stays & transit endpoints
+    assert (
+        await client.get(f"/api/v1/trips/{trip_id}/accommodations", headers=other_user_headers)
+    ).status_code == 403
+    assert (
+        await client.post(
+            f"/api/v1/trips/{trip_id}/accommodations/{alt_stay['id']}/select",
+            headers=other_user_headers,
+        )
+    ).status_code == 403
+    assert (
+        await client.get(f"/api/v1/trips/{trip_id}/transportation", headers=other_user_headers)
+    ).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_driving_arrival_travel_mode_generates_road_trip_options(
+    client: AsyncClient, auth_headers: dict
+):
+    create_resp = await client.post(
+        "/api/v1/trips",
+        json={
+            "title": "Chicago to Austin Road Trip",
+            "start_date": "2026-07-10",
+            "end_date": "2026-07-13",
+            "destination_city": "Austin",
+            "destination_country": "United States",
+            "origin_city": "Chicago",
+            "origin_country": "United States",
+            "party_size": 2,
+            "trip_preferences": {"arrival_travel_mode": "drive"},
+            "currency": "USD",
+            "total_budget": 2000.0,
+        },
+        headers=auth_headers,
+    )
+    assert create_resp.status_code == 201
+    trip_id = create_resp.json()["data"]["id"]
+
+    plan_resp = await client.post(f"/api/v1/agents/trips/{trip_id}/plan", headers=auth_headers)
+    assert plan_resp.status_code == 200
+    transits = plan_resp.json()["data"]["transportation_options"]
+    arrival_opts = [
+        t for t in transits if t["provenance_metadata"].get("travel_scope") == "arrival_departure"
+    ]
+    assert len(arrival_opts) == 2
+    assert all(opt["mode"] == "drive" for opt in arrival_opts)
+    selected_drive = next(opt for opt in arrival_opts if opt["selected"])
+    assert selected_drive["provenance_metadata"]["road_distance_km"] > 0
+    assert selected_drive["provenance_metadata"]["estimated_drive_hours"] > 0
+
+
+@pytest.mark.asyncio
+async def test_agent_stream_authorization(
+    client: AsyncClient, auth_headers: dict, other_user_headers: dict
+):
+    create_resp = await client.post(
+        "/api/v1/trips",
+        json={
+            "title": "Private Stream Trip",
+            "start_date": "2026-10-01",
+            "end_date": "2026-10-02",
+            "destination_city": "Lisbon",
+            "destination_country": "Portugal",
+            "party_size": 1,
+        },
+        headers=auth_headers,
+    )
+    trip_id = create_resp.json()["data"]["id"]
+
+    plan_resp = await client.post(f"/api/v1/agents/trips/{trip_id}/plan", headers=auth_headers)
+    assert plan_resp.status_code == 200
+    run_id = plan_resp.json()["data"]["run_id"]
+
+    # Unauthenticated SSE stream -> 401
+    unauth_stream = await client.get(f"/api/v1/agents/runs/{run_id}/stream")
+    assert unauth_stream.status_code == 401
+
+    # Another user trying to subscribe to owner's run -> 403
+    forbidden_stream = await client.get(
+        f"/api/v1/agents/runs/{run_id}/stream", headers=other_user_headers
+    )
+    assert forbidden_stream.status_code == 403
 
 
 @pytest.mark.asyncio
